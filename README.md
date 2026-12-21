@@ -1,4 +1,36 @@
-# nesrecomp
+# NES Recomp
+
+**Play classic 8-bit games natively on your Mac or PC, no sluggish emulation
+required.** Drag in a ROM, pair a controller, and jump right back in.
+
+[**Download for Mac & Windows**](https://github.com/sconus/nes-recomp/releases/latest)
+· [Project page](https://sergeconus.com/projects/nes-recomp)
+
+![Artwork of the NES Recomp living room: a TV that says "Drag NES ROM here to recompile", above a shelf of games](design/library-reference.jpg)
+
+Instead of mimicking an old NES chip-by-chip while you play, NES Recomp
+translates game code ahead of time so it runs natively on modern computers.
+It's written in C and wrapped in a cozy retro pixel-art living room.
+
+- **Cozy pixel-art app.** Drag & drop a `.nes` file right onto the TV. Every
+  game you build lands on the shelf below it.
+- **Save states, fast-forward and rewind.** Four save slots, 4x speed, and up
+  to 10 seconds of rewind. No shame in fixing a missed jump.
+- **Screenshots and video capture.** Press P for a picture, or V to start and
+  stop a recording.
+- **Bluetooth controllers.** Kick back with Xbox, PlayStation, Switch Pro or
+  8BitDo, and change the buttons to suit you.
+
+**Getting started:** download the zip for your computer, unzip it and open the
+app. The first time, your computer will ask you to confirm that you trust it;
+[here's what to click](#getting-it-and-opening-it-the-first-time). On a Mac it
+also needs Apple's free C compiler, which the app offers to install. No games
+are included: bring your own.
+
+The rest of this page is for the curious: how it all works, every key and
+option, and how to build it yourself.
+
+## What's under the hood
 
 A static recompiler for NES programs, built as a learning project. It turns
 the 6502 machine code in a `.nes` file into C, which a normal compiler turns
