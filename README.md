@@ -20,6 +20,8 @@ It's written in C and wrapped in a cozy retro pixel-art living room.
   stop a recording.
 - **Bluetooth controllers.** Kick back with Xbox, PlayStation, Switch Pro or
   8BitDo, and change the buttons to suit you.
+- **NES music player.** Drop in an `.nsf` file and flip through the
+  soundtrack, extra Famicom sound chips included.
 
 **Getting started:** download the zip for your computer, unzip it and open the
 app. The first time, your computer will ask you to confirm that you trust it;
