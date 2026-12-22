@@ -112,6 +112,14 @@ tests/n175.nes	pass
 tests/wrong_header_210.nes	pass
 tests/n340.nes	pass
 tests/n340_ines.nes	pass
+tests/oam_addr.nes	pass
+tests/tc0190.nes	pass
+tests/j87.nes	pass
+tests/hes.nes	pass
+tests/txsrom.nes	pass
+tests/quattro.nes	pass
+tests/quattro_aladdin.nes	pass
+tests/wrong_header_232.nes	pass
 other/Streemerz_bundle.nes +a53_streemerz.txt	frame:27b96123
 other/test28.nes	fail: B                 d / C                 e / @      @   @ @ /
 tests/vrc4_21.nes	pass

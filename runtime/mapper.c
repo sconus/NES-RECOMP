@@ -166,6 +166,77 @@ static void nina_write_low(uint16_t addr, uint8_t val) {
     set_chr_8k(val & 7);
 }
 
+/* ---- 232: Camerica / Codemasters' Quattro carts (BF9096). nesdev wiki,
+   "INES Mapper 232" and "INES Mapper 071". Two registers:
+     $8000-$BFFF  bits 3-4 the 64 KB block;
+     $C000-$FFFF  bits 0-1 the 16 KB bank of the block at $8000.
+   $C000 holds the block's last 16 KB. CHR is RAM, mirroring the
+   header's, no bus conflicts (as mapper 71). Submapper 1 is the Aladdin
+   Deck Enhancer's version, with the block number's two bits swapped.
+   The wiki doesn't say how it starts: here everything is 0. */
+
+static struct { uint8_t block, page; } quattro;
+
+static void quattro_apply(void) {
+    int block = quattro.block;
+    if (cart.submapper == 1) block = (block & 1) << 1 | block >> 1;
+    set_prg_16k(0, block << 2 | quattro.page);
+    set_prg_16k(1, block << 2 | 3);
+}
+
+static void quattro_write(uint16_t addr, uint8_t val) {
+    if (addr < 0xC000) quattro.block = (val >> 3) & 3;
+    else quattro.page = val & 3;
+    quattro_apply();
+}
+
+/* ---- 113: HES NTD-8. nesdev wiki, "INES Mapper 113". NINA-03/06's
+   board with more banks: one register where addr & $E100 = $4100,
+   MCPP PCCC: PPP the 32 KB PRG bank, C (bit 6) and CCC the 8 KB CHR
+   bank's high bit and low three, M mirroring (0 horizontal, 1 vertical;
+   the header's until the first write). */
+
+static void hes_write_low(uint16_t addr, uint8_t val) {
+    if ((addr & 0xE100) != 0x4100) return;
+    set_prg_32k((val >> 3) & 7);
+    set_chr_8k((val >> 3 & 8) | (val & 7));
+    cart.mirroring = (val & 0x80) ? MIRROR_VERTICAL : MIRROR_HORIZONTAL;
+}
+
+/* ---- 87: J87 (Jaleco JF-0x and JF-10, Konami, Taito). nesdev wiki,
+   "INES Mapper 087". One register at $6000-$7FFF, the 8 KB CHR bank
+   with its two bits the other way round: bit 0 is the high one. PRG
+   never moves, mirroring is the header's, no bus conflicts. */
+
+static void j87_write_6000(uint16_t addr, uint8_t val) {
+    (void)addr;
+    set_chr_8k((val & 1) << 1 | (val >> 1 & 1));
+}
+
+/* ---- 33: Taito TC0190. nesdev wiki, "INES Mapper 033". Registers at
+   addr & $A003:
+     $8000        .MPP PPPP  the 8 KB PRG bank at $8000, and mirroring
+                  (0 vertical, 1 horizontal);
+     $8001        the 8 KB PRG bank at $A000 (6 bits);
+     $8002-$8003  the 2 KB CHR banks at $0000 and $0800, counted in 2 KB;
+     $A000-$A003  the 1 KB CHR banks at $1000-$1C00.
+   The last 16 KB is fixed. No IRQ (that is mapper 48, whose games are
+   often marked 33). $C000-$FFFF has no registers. */
+
+static void tc0190_write(uint16_t addr, uint8_t val) {
+    if (addr >= 0xC000) return;
+    int n = addr & 3;
+    if (addr & 0x2000) {
+        set_chr_1k(4 + n, val);
+    } else if (n >= 2) {
+        set_chr_1k((n - 2) * 2, val * 2);
+        set_chr_1k((n - 2) * 2 + 1, val * 2 + 1);
+    } else {
+        set_prg_8k(n, val & 0x3F);
+        if (n == 0) cart.mirroring = (val & 0x40) ? MIRROR_HORIZONTAL : MIRROR_VERTICAL;
+    }
+}
+
 /* ---- 41: Caltron 6-in-1. nesdev wiki, "INES Mapper 041". Two
    registers:
      $6000-$67FF  the address is the value: ..MC CEPP, the 32 KB PRG bank
@@ -1954,6 +2025,24 @@ static void mmc3_reset(void) {
     mapper.a12 = mmc3_a12;
 }
 
+/* 118: TxSROM, an MMC3 wired so that the CHR bank numbers' bit 7, not
+   $A000, picks the nametable (nesdev wiki, "INES Mapper 118"). The PPU's
+   A13 isn't connected, so a nametable read uses the bank that the same
+   address without it, $0000-$0FFF, would: R0 and R1 (two nametables
+   each) usually, R2-R5 (one each) with the CHR halves swapped. */
+static int txsrom_table(uint16_t addr) {
+    int t = (addr >> 10) & 3;
+    return (mmc3.select & 0x80 ? mmc3.r[2 + t] : mmc3.r[t >> 1]) >> 7;
+}
+
+static uint8_t txsrom_nt_read(uint16_t addr) {
+    return ppu.nametables[txsrom_table(addr) << 10 | (addr & 0x3FF)];
+}
+
+static void txsrom_nt_write(uint16_t addr, uint8_t val) {
+    ppu.nametables[txsrom_table(addr) << 10 | (addr & 0x3FF)] = val;
+}
+
 /* ---- 112: NTDEC / Asder (nesdev wiki, "INES Mapper 112"). A simpler,
    scrambled MMC3, registers where addr & $E001 is:
      $8000  bank select, bits 0-2: 0/1 the 8 KB PRG bank at $8000/$A000,
@@ -2376,6 +2465,7 @@ static void check_submapper(void) {
     case 85: known = s == 1 || s == 2; break;               /* wiring */
     case 210: known = s == 1 || s == 2; break;              /* 175, 340 */
     case 71: known = s == 1; break;                         /* BF9097 */
+    case 232: known = s == 1; break;                        /* Aladdin */
     case 16: known = s == 4 || s == 5; break;               /* FCG, LZ93D50 */
     default: known = 0;
     }
@@ -2417,6 +2507,28 @@ void mapper_init(void) {
         mapper.name = "TQROM"; write_reg = mmc3_write;
         tqrom = 1; memset(tqrom_ram, 0, sizeof tqrom_ram);
         mmc3_reset();
+        break;
+    case 118:
+        mapper.name = "TxSROM"; write_reg = mmc3_write; mmc3_reset();
+        mapper.nt_read = txsrom_nt_read;
+        mapper.nt_write = txsrom_nt_write;
+        break;
+    case 33:
+        mapper.name = "Taito TC0190"; write_reg = tc0190_write;
+        set_prg_16k(1, -1);
+        break;
+    case 87:
+        mapper.name = "J87"; write_reg = nrom_write;
+        mapper.write_6000 = j87_write_6000;
+        break;
+    case 113:
+        mapper.name = "HES NTD-8"; write_reg = nrom_write; write_low = hes_write_low;
+        set_prg_32k(0);
+        break;
+    case 232:
+        mapper.name = "Camerica Quattro"; write_reg = quattro_write;
+        memset(&quattro, 0, sizeof quattro);
+        quattro_apply();
         break;
     case 16:
         mapper.name = cart.submapper == 4 ? "Bandai FCG" : cart.submapper == 5 ?
@@ -2575,4 +2687,6 @@ void mapper_state(struct state_io *s) {
     BOARD(sun4_nt); BOARD(sun4_rom_nt);
     if (cart.mapper == 5) BOARD(mmc5_ram);
     if (tqrom) BOARD(tqrom_ram);
+    if (cart.mapper == 232) BOARD(quattro);     /* (older states of other
+                                                   boards don't have it) */
 }

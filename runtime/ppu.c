@@ -361,6 +361,10 @@ static void step_dot(void) {
                    (dot - 261) / 8 < ppu.next_count) {
             sprite_fetch((dot - 261) / 8);
         }
+        /* While it fetches sprites the PPU holds the sprite address at 0
+           (nesdev wiki, "PPU registers", OAMADDR), so a program needn't
+           set it before each $4014 copy. */
+        if (rendering && dot >= 257 && dot <= 320) ppu.oam_addr = 0;
     }
     if (line < NES_HEIGHT) {
         if (dot == 1) {                     /* the sprites prepared last line */

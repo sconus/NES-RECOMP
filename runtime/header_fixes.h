@@ -26,10 +26,15 @@ static const struct header_fix header_fixes[] = {
     /* checksum   from   to  sub  nvram */
     { 0x5CAA3E61,   11, 144,   0,    -1 },   /* AGCI 50282 board */
     { 0xC247CC80,   19, 210,   1,  2048 },   /* Namco 175 */
+    { 0x62EF6C79,  232, 232,   1,    -1 },   /* Quattro on an Aladdin: an */
+    { 0x6C040686,    2, 232,   1,    -1 },   /* old header can't say so */
+    { 0xDA430FB3,  113,  79,   0,    -1 },   /* NINA-03/06: its bit 7 */
+    { 0x8EAB381C,  113,  79,   0,    -1 },   /* isn't mirroring */
     /* The project's own, for the test suite (tests/make_agci_test.py,
-       tests/make_n175_test.py). */
+       make_n175_test.py, make_compat_test.py). */
     { 0x9610413B,   11, 144,   0,    -1 },   /* wrong_header_144.nes */
     { 0x3ABC2951,   19, 210,   1,  2048 },   /* wrong_header_210.nes */
+    { 0x2E3C7FFC,  232, 232,   1,    -1 },   /* wrong_header_232.nes */
 };
 
 /* zlib's CRC-32, going on from crc (0 to start). Here because the

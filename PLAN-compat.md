@@ -109,9 +109,40 @@ the known test28, as do the recording, menu and title suites; save
 states were run on a sample. `check_standalone.py` had one check that
 failed on a folder with a space in its name: fixed.
 
-### 3. Mappers 33, 87, 113, 118 and 232
+### 3. Mappers 33, 87, 113, 118 and 232 (done)
 33 files in the test. Their headers name these mappers; whether each header
 is right shows when they run.
+
+Done, from the nesdev wiki's page of each. The 33 files are 32 different
+ones (Goal! Two is in both folders). Now 26 reach a picture and look
+right, 4 have a problem, 2 show nothing:
+- **Two headers said 113 but are 79:** AV Soccer and Deathbots. 113's
+  bit 7 turned their mirroring round; as 79, with the header's own
+  mirroring, their pictures are clean. In `runtime/header_fixes.h` now.
+- **Two Quattro files are Aladdin versions**, where the block number's
+  bits are swapped (submapper 1). An old header can't say so. Proven by
+  comparing them with the plain versions: the same 64 KB blocks, the
+  middle two swapped. On the list too; one of them said mapper 2.
+- **Five of the ten 33s look like mapper 48**, a similar board with an
+  IRQ: Bakushou!! Jinsei Gekijou 3 and The Flintstones show nothing;
+  Bubble Bobble 2, Captain Saver and Don Doko Don 2 have broken
+  pictures. The wiki says 48s are often marked 33. For step 6.
+- **Rad Racket [a1]** is garbled in play; the good copy isn't. A bad copy.
+- **Akira needed a fix in the PPU:** while drawing, it sets the sprite
+  address ($2003) to 0. Ours didn't, so Akira's sprites were 4 bytes off
+  and it waited forever for sprite 0. Now it does, for every game.
+- **Quattro Arcade's C.J. can hang at a black screen** after its logo,
+  3 times in 12 depending on when Start is pressed. It times a frame by
+  reading $2002, and a read just as vblank starts misses it (as on the
+  real chip); its retry is exactly 3 frames long, so it misses again
+  every time. Not the mapper. Whether the real console does this isn't
+  known.
+
+Checks: eight test ROMs (`make_compat_test.py`). All of `make test-all`:
+244 of 245, the one failure the known test28; older files recompile to
+the same C. Breaks: 21 of 21 caught, after one test was strengthened. 80
+random games that already worked: the same picture, all 80.
+Counts now: 1,643 Intro, 14 Loads, 88 Nothing.
 
 ### 4. European timing
 312 lines, 3.2 picture dots per CPU cycle, 50 frames a second, and the
@@ -125,6 +156,8 @@ slow stage, and measure both. The games must run exactly as before.
 Finish mapper 153, then check the roughly 9 files that seem to name the
 wrong mapper (Darkman (Europe), Micro Machines (U), Pipe Dream (U),
 Final Combat and others) one at a time before adding any to the list.
+Add mapper 48 (33 with an IRQ and its mirroring elsewhere) for the five
+files step 3 found.
 
 ## At every step
 

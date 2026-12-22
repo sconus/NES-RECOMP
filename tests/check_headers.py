@@ -42,6 +42,7 @@ def rom_of(name):
 
 # The two ROMs of the project's that runtime/header_fixes.h lists.
 W144, W210 = rom_of("wrong_header_144.nes"), rom_of("wrong_header_210.nes")
+W232 = rom_of("wrong_header_232.nes")
 
 # (name, header, bytes after the header, expected fields or "refused")
 CASES = [
@@ -120,6 +121,8 @@ CASES = [
      dict(nes2=1, mapper=210, submapper=2, prg_nvram=8 * K)),
     ("the same ROM, its header naming another mapper: left alone",
      header(b4=8, b5=16, b6=0x40), W144, dict(mapper=4)),
+    ("known wrong header: 232 is an Aladdin, submapper 1",
+     header(b4=16, b6=0x80, b7=0xE0), W232, dict(mapper=232, submapper=1)),
     ("...or the mapper of another row: left alone",
      header(b4=8, b5=16, b6=0x30, b7=0x10), W144, dict(mapper=19)),
     ("one ROM byte different: left alone",

@@ -109,9 +109,11 @@ static void fix_header(const char *path, const uint8_t *h, FILE *f) {
         left -= n;
     }
     const struct header_fix *fix = header_fix_find(crc, cart.mapper);
-    if (!fix) return;
+    if (!fix || (fix->to == cart.mapper && fix->submapper == cart.submapper)) return;
+    char sub[32] = "";
+    if (fix->to == cart.mapper) snprintf(sub, sizeof sub, " submapper %d", fix->submapper);
     fprintf(stderr, "%s: the header says mapper %d, but this file is known to be"
-                    " mapper %d: corrected\n", path, cart.mapper, fix->to);
+                    " mapper %d%s: corrected\n", path, cart.mapper, fix->to, sub);
     cart_corrected_from = cart.mapper;
     cart.mapper = fix->to;
     cart.submapper = fix->submapper;

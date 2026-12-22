@@ -96,13 +96,15 @@ scanline IRQ), 5 MMC5 (with its sound and vertical split), 7 AxROM,
 9 MMC2, 10 MMC4, 11 Color Dreams, 16 Bandai FCG-1/2 and LZ93D50 (with
 the IRQ counter and the 24C02 EEPROM, kept in `<rom>.sav`), 19 Namco 163
 (with its sound), 21/22/23/25 Konami VRC2 and VRC4 (with VRC4's IRQ),
-24/26 Konami VRC6 (with its sound), 28 Action 53, 34 BNROM, 41 Caltron
-6-in-1, 66 GxROM, 68 Sunsoft-4 (with name tables from CHR ROM),
+24/26 Konami VRC6 (with its sound), 28 Action 53, 33 Taito TC0190,
+34 BNROM, 41 Caltron 6-in-1, 66 GxROM, 68 Sunsoft-4 (with name tables from CHR ROM),
 69 Sunsoft FME-7 (with the 5B's sound), 71 Camerica/Codemasters
 (BF9093, BF9097), 79 AVE NINA-03/06, 85 Konami VRC7 (with its FM sound,
-partly approximate), 112 NTDEC/Asder, 119 TQROM (MMC3 with CHR RAM
+partly approximate), 87 J87 (Jaleco, Konami, Taito), 112 NTDEC/Asder,
+113 HES NTD-8, 118 TxSROM (MMC3 with its name tables picked by the CHR
+banks), 119 TQROM (MMC3 with CHR RAM
 beside its CHR ROM), 144 AGCI 50282, 172 TXC 22211, 210 Namco 175 and
-340, 228 Active Enterprises.
+340, 228 Active Enterprises, 232 Camerica/Codemasters Quattro.
 `python3 tests/romlist.py <folder>` shows which mapper a ROM uses.
 
 ### The rest of the console (`runtime/`)
@@ -792,7 +794,9 @@ iNES 1.0, as the wiki says. iNES 1.0 files behave as they always have.
   - Bandai's FCG-1/2 or LZ93D50 alone (16: 4, 5), where with none both
     register ranges are decoded;
   - the Namco 175 or 340 (210: 1, 2); with none, a 175 if the header has
-    a battery (NES 2.0: any PRG RAM), else a 340.
+    a battery (NES 2.0: any PRG RAM), else a 340;
+  - the Quattro carts on an Aladdin Deck Enhancer (232: 1), whose block
+    number has its two bits swapped.
 
   NINA-001 (34: 1) is refused. Other submappers run as submapper 0,
   with a warning.
@@ -1159,7 +1163,9 @@ own. Each `tests/make_*.py` writes a small ROM into `tests/`:
 - The boards of `PLAN-compat.md`, the same way: `make_agci_test.py`
   (144) and `make_n175_test.py` (210: the 175 and the 340). Each also
   writes a ROM with a wrong header, for `runtime/header_fixes.h` to
-  correct.
+  correct. `make_compat_test.py` writes those of 33, 87, 113, 118 and
+  232 (plain, Aladdin, and an Aladdin under an old header), and
+  `oam_addr.nes`: drawing sets the PPU's sprite address to 0.
 - `make_ram_test.py`: NES 2.0 RAM sizes: no PRG RAM, 2 KB repeated,
   no CHR at all, MMC1 with 32 and 16 KB of banked PRG RAM, and 16 KB of
   CHR RAM. They report on screen (`text`), since a RAM test can't count
@@ -1235,6 +1241,7 @@ or display-only `read_joy3` tests are left out of the suite, and so is
 - [x] Mappers 5, 9, 10, 11, 21, 22, 23, 25, 28, 66
 - [x] Mappers 16, 41, 68, 71, 79, 112, 119, 172, 228
 - [x] Mappers 144, 210, and known wrong headers corrected
+- [x] Mappers 33, 87, 113, 118, 232
 - [x] IRQs (MMC3 scanline counter) and battery saves
 - [x] APU: sound through the speakers or a WAV file, frame and DMC IRQs
 - [x] The reset button

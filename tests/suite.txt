@@ -224,6 +224,20 @@ result 60 tests/wrong_header_210.nes
 result 60 tests/n340.nes
 text 60 tests/n340_ines.nes
 
+# --- PLAN-compat.md step 3 (tests/make_compat_test.py): Taito TC0190 (33),
+# J87 (87), HES (113), TxSROM (118) and Camerica's Quattro carts (232: plain,
+# submapper 1, and the same Aladdin board under an old header, which
+# runtime/header_fixes.h corrects).
+# oam_addr.nes is for the PPU: drawing sets the sprite address to 0.
+result 60 tests/oam_addr.nes
+result 60 tests/tc0190.nes
+result 60 tests/j87.nes
+result 60 tests/hes.nes
+result 60 tests/txsrom.nes
+result 60 tests/quattro.nes
+result 60 tests/quattro_aladdin.nes
+result 60 tests/wrong_header_232.nes
+
 # --- Mapper 28 (Action 53). The Streemerz collection's menu launches its
 # first game, whose title screen must appear (the menu runs a small
 # routine from RAM that switches to the game's banks). test28 (2012)

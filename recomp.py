@@ -304,6 +304,12 @@ MAPPERS = {
     # fixed (like UxROM).
     71: dict(name="Camerica", unit=2, fixed={2: -2, 3: -1},
              power_on={0: 0, 1: 1, 2: -2, 3: -1}),
+    # Taito TC0190 (mapper 33): $8000 and $A000 switch, the last 16 KB is
+    # fixed.
+    33: dict(name="Taito TC0190", unit=1, fixed={2: -2, 3: -1},
+             power_on={0: 0, 1: 1, 2: -2, 3: -1}),
+    # Jaleco/Konami/Taito J87 (mapper 87): only CHR switches.
+    87: dict(name="J87", unit=None),
     # AVE NINA-03/06: 32 KB switched by a register at $4100-$5FFF (where
     # A8 is set), so stores there may switch the running code out.
     79: dict(name="NINA-03/06", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
@@ -320,6 +326,13 @@ MAPPERS = {
     # $8000 and $A000 switch and the last 16 KB never moves.
     112: dict(name="NTDEC 112", unit=1, fixed={2: -2, 3: -1},
               power_on={0: 0, 1: 1, 2: -2, 3: -1}),
+    # HES (mapper 113): NINA-03/06 with more banks; the same register.
+    113: dict(name="HES NTD-8", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
+              low_regs=(0x4100, 0x5FFF)),
+    # TKSROM and TLSROM (mapper 118): an MMC3 whose CHR banks also pick
+    # the nametables.
+    118: dict(name="TxSROM", unit=1, fixed={3: -1},
+              power_on={0: 0, 1: 1, 2: -2, 3: -1}),
     # TQROM (mapper 119): an MMC3 with CHR RAM beside its CHR ROM; the
     # program banks are the MMC3's.
     119: dict(name="TQROM", unit=1, fixed={3: -1},
@@ -333,6 +346,11 @@ MAPPERS = {
     # Namco 175 and 340 (mapper 210): the Namco 163's program banks.
     210: dict(name="Namco 175/340", unit=1, fixed={3: -1},
               power_on={0: 0, 1: 1, 2: 2, 3: -1}),
+    # Camerica's Quattro carts (mapper 232): 16 KB at $8000 switches inside
+    # a 64 KB block, $C000 is the block's last 16 KB, and the block
+    # switches too, so nothing is fixed.
+    232: dict(name="Camerica Quattro", unit=2, fixed={},
+              power_on={0: 0, 1: 1, 2: 6, 3: 7}),
     # An NSF music file (not an iNES mapper; the runtime uses the same
     # number): 32 KB at $8000 that never moves.
     NSF_MAPPER: dict(name="NSF", unit=None),
