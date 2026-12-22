@@ -33,11 +33,11 @@ Step 4, the app works from anywhere:
      checked to be): it builds and plays the ROM, passing its test, with
      the copy's own runtime; the build goes to ~/Library/Application
      Support/NES RECOMP (a scratch home here) and the bundle is left as it
-     was; ROM.missed is kept beside the ROM;
+     was; its .missed is kept in the app's folder;
  11. the app moved: the game still runs, and building again is "up to
      date"; another app version (in the build's record): built again;
  12. a ROM in a folder that can't be written: it still builds and plays,
-     its .missed kept in the app's folder (NAME.missed) and used by the
+     its .missed kept in the app's folder and used by the
      next build;
  13. the runtime missing: the build says so.
 Exit status 0 when all pass.
@@ -241,14 +241,17 @@ def anywhere_in(tmp, blib, ver):
           "%s" % (sorted(os.listdir(bdir)) if os.path.isdir(bdir) else "no such folder"))
     check("the bundle is left as it was (nothing written inside it)", listing(place) == before,
           "%s" % sorted(set(listing(place)) ^ set(before))[:3])
-    check("ROM.missed is kept beside the ROM (its folder can be written)",
-          os.path.exists(rom + ".missed") and not os.path.exists(os.path.join(bdir, name + ".missed")),
-          "%s" % sorted(os.listdir(roms)))
+    def notes_of(d, n):                          # NAME.CHECKSUM.missed (build.c)
+        return sorted(os.path.join(d, f) for f in os.listdir(d)
+                      if f.startswith(n + ".") and f.endswith(".missed")) if os.path.isdir(d) else []
+    check("its .missed is kept in the app's folder, not beside the ROM",
+          len(notes_of(bdir, name)) == 1 and not os.path.exists(rom + ".missed"),
+          "%s, %s" % (notes_of(bdir, name), sorted(os.listdir(roms))))
     stamp = os.path.join(bdir, name + ".stamp")
     st = open(stamp).read() if os.path.exists(stamp) else ""
     check("the build's record holds the app's version", st.startswith("app %s rom " % ver), st[:40])
 
-    # 11. the app moved. (Playing wrote ROM.missed, so build once first.)
+    # 11. the app moved. (Playing wrote its .missed, so build once first.)
     first = go()
     moved = os.path.join(tmp, "Elsewhere", "NES RECOMP moved.app")
     os.makedirs(os.path.dirname(moved))
@@ -264,7 +267,7 @@ def anywhere_in(tmp, blib, ver):
     check("the app moved: the game still runs and passes",
           r3 is not None and r3.returncode == 0 and "test status at $6000: $00" in r3.stdout + r3.stderr,
           last((r3.stdout + r3.stderr) if r3 else "no game"))
-    go(prog=mprog)                               # the game wrote ROM.missed again
+    go(prog=mprog)                               # run by itself, it wrote ROM.missed
     st = open(stamp).read() if os.path.exists(stamp) else ""
     if st:
         with open(stamp, "w") as f:
@@ -286,7 +289,7 @@ def anywhere_in(tmp, blib, ver):
     lg = open(lg).read() if os.path.exists(lg) else ""
     check("a ROM in a folder that can't be written: it builds and plays, the test passes",
           r4.returncode == 0 and "test status at $6000: $00" in lg, last(r4.stdout + r4.stderr + lg))
-    kept = os.path.join(bdir, lname + ".missed")
+    kept = (notes_of(bdir, lname) or ["none"])[0]
     check("...its .missed kept in the app's folder", os.path.exists(kept) and os.path.getsize(kept) > 0
           and sorted(os.listdir(locked)) == ["basics locked.nes"],
           "app's folder: %s, ROM's: %s" % (os.path.exists(kept), sorted(os.listdir(locked))))
@@ -442,7 +445,8 @@ def main():
     if os.path.exists(game):
         r2 = subprocess.run([game, rom] + HEADLESS.split(), capture_output=True, text=True,
                             env=dict(os.environ, DYLD_PRINT_LIBRARIES="1"), timeout=120)
-        loaded = [l.split()[-1] for l in r2.stderr.splitlines() if "libSDL2" in l and l.startswith("dyld")]
+        # dyld[PID]: <UUID> PATH (a path can have spaces)
+        loaded = [l[l.index("/"):] for l in r2.stderr.splitlines() if "libSDL2" in l and l.startswith("dyld")]
     check("the game loads that copy", loaded == [os.path.realpath(copy)], "%s" % loaded)
 
     # 5. as on an Intel Mac.

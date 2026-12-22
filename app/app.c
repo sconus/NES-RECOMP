@@ -1117,8 +1117,17 @@ static void read_game_prefs(void);
    while the game has no title picture yet, where to keep one
    (NAME.title in the build folder, for the shelf: PLAN-library.md
    step 3). */
-#define GAME_ARGS 16
-static void game_args(char **args, const char *files_at, const char *rom, const char *name) {
+#define GAME_ARGS 20
+/* Where the built game keeps its files (build.c): its .missed file in
+   the app's folder, and its .sav and save states, when they aren't
+   beside the ROM. */
+static int place_args(char **args, int na, const struct build *b) {
+    args[na++] = "--missed-at"; args[na++] = (char *)b->missed_at;
+    if (strcmp(b->files_at, b->rom)) { args[na++] = "--files-at"; args[na++] = (char *)b->files_at; }
+    return na;
+}
+
+static void game_args(char **args, const struct build *b) {
     static char scale[16], volume[16], title[PATH_MAX + 300];
     read_game_prefs();
     snprintf(scale, sizeof scale, "%d", game_prefs.scale);
@@ -1129,8 +1138,8 @@ static void game_args(char **args, const char *files_at, const char *rom, const 
     args[na++] = "--volume"; args[na++] = volume;
     args[na++] = "--controls"; args[na++] = controls;
     if (game_prefs.sound_off) args[na++] = "--sound-off";
-    if (strcmp(files_at, rom)) { args[na++] = "--files-at"; args[na++] = (char *)files_at; }
-    snprintf(title, sizeof title, "%s/%s.title", builds, name);
+    na = place_args(args, na, b);
+    snprintf(title, sizeof title, "%s/%s.title", builds, b->name);
     if (!os_exists(title)) { args[na++] = "--title-out"; args[na++] = title; }
     args[na] = NULL;
 }
@@ -1175,18 +1184,14 @@ static void open_picker(void) {
 }
 
 /* Split ARGS at spaces into a NULL-ended list (for the game), then
-   --files-at FILES when the game's .missed and .sav aren't beside the
-   ROM (build.c). */
-static char **split_args(const char *s, const char *rom, const char *files) {
+   where the game keeps its files, if the app built it (place_args). */
+static char **split_args(const char *s, const struct build *b) {
     static char buf[1024];
-    static char *list[36];                /* (31 words, --files-at, --title-out, the end) */
+    static char *list[40];                /* (31 words, place_args's 4, --title-out, the end) */
     int n = 0;
     snprintf(buf, sizeof buf, "%s", s ? s : "");
     for (char *p = strtok(buf, " "); p && n < 31; p = strtok(NULL, " ")) list[n++] = p;
-    if (files && files[0] && strcmp(files, rom)) {
-        list[n++] = "--files-at";
-        list[n++] = (char *)files;
-    }
+    if (b) n = place_args(list, n, b);
     list[n] = NULL;
     return list;
 }
@@ -1204,9 +1209,9 @@ static int play_and_wait_list(const char *exe, const char *rom, char **list, con
     else printf("error: %s\n", why);
     return r > 0 ? 0 : 1;
 }
-static int play_and_wait(const char *exe, const char *rom, const char *args, const char *files,
-                         const char *log) {
-    return play_and_wait_list(exe, rom, split_args(args, rom, files), log);
+static int play_and_wait(const char *exe, const char *rom, const char *args,
+                         const struct build *b, const char *log) {
+    return play_and_wait_list(exe, rom, split_args(args, b), log);
 }
 
 static int install_clicked;             /* the needcc screen: Apple's installer started */
@@ -1368,7 +1373,11 @@ int main(int argc, char **argv) {
             snprintf(controls, sizeof controls, "%s/controls.txt", d);
             snprintf(builds, sizeof builds, "%s", d);
             char *args[GAME_ARGS];
-            game_args(args, "game.nes", "game.nes", "game");
+            snprintf(job.rom, sizeof job.rom, "game.nes");
+            snprintf(job.files_at, sizeof job.files_at, "game.nes");
+            snprintf(job.name, sizeof job.name, "game");
+            snprintf(job.missed_at, sizeof job.missed_at, "%s/game.1", d);
+            game_args(args, &job);
             for (int k = 0; args[k]; k++) printf("%s%s", k ? " " : "", args[k]);
             printf("\n");
             return 0;
@@ -1552,7 +1561,7 @@ int main(int argc, char **argv) {
         shelf_built(&job);
         snprintf(game_log, sizeof game_log, "%s/%s.game.log", builds, job.name);
         /* As the window: a title picture asked for while there's none. */
-        char **list = split_args(play_args, job.rom, job.files_at), title[PATH_MAX + 300];
+        char **list = split_args(play_args, &job), title[PATH_MAX + 300];
         int nl = 0;
         while (list[nl]) nl++;
         snprintf(title, sizeof title, "%s/%s.title", builds, job.name);
@@ -1579,7 +1588,7 @@ int main(int argc, char **argv) {
             shelf_load(&shelf, builds);
             shelf_built(&job);
             snprintf(game_log, sizeof game_log, "%s/%s.game.log", builds, job.name);   /* (no .exe) */
-            int pr = play_and_wait(job.out, job.rom, play_args, job.files_at, game_log);
+            int pr = play_and_wait(job.out, job.rom, play_args, &job, game_log);
             struct hood_run h;
             if (add_run(&job, game_log, &h) == 0)
                 printf("hood: run %d translated %ld spots %ld native %llu interp %llu\n",
@@ -1785,7 +1794,7 @@ int main(int argc, char **argv) {
             /* Play it, with this window out of the way, at the size the
                last game's window had. */
             char *args[GAME_ARGS];
-            game_args(args, job.files_at, job.rom, job.name);
+            game_args(args, &job);
             snprintf(game_log, sizeof game_log, "%s/%s.game.log", builds, job.name);   /* (no .exe) */
             game = play_start(job.out, job.rom, args, game_log);
             if (game < 0) {

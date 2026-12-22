@@ -19,9 +19,13 @@
    ../runtime beside the program otherwise, or $NESRECOMP_ROOT/runtime),
    SDL2 and the recompiler. "build/" above is the build folder app.c
    chooses: ~/Library/Application Support/NES RECOMP unless told.
-   ROM.missed (and the game's ROM.sav) are kept beside the ROM. If the
+   The game's ROM.sav and save states are kept beside the ROM. If the
    ROM's folder can't be written, they are kept in the build folder as
-   NAME.missed and NAME.sav instead (the game is told with --files-at).
+   NAME.sav and so on instead (the game is told with --files-at).
+   Its .missed file is always kept in the build folder, as
+   NAME.CHECKSUM.missed (--missed-at): two ROMs can share a NAME, and
+   each has its own. When there's none yet, one kept where the app used
+   to keep it (beside the ROM, mostly) is copied, and left as it was.
    A build that would make the same program again is skipped: build/
    NAME.stamp records what the program was built from (the app's
    version, the ROM's path, size and time, its .missed file's, the
@@ -448,6 +452,32 @@ static void add_source(const char *name, void *arg) {
     else if (ends(name, ".h") && mtime(path) > sl->newest_h) sl->newest_h = mtime(path);
 }
 
+/* A checksum of the whole file (FNV-1a, 32 bits), to tell ROMs of the
+   same NAME apart. */
+static unsigned file_sum(const char *path) {
+    unsigned sum = 2166136261u;
+    unsigned char buf[4096];
+    size_t got;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    while ((got = fread(buf, 1, sizeof buf, f)) > 0)
+        for (size_t i = 0; i < got; i++) sum = (sum ^ buf[i]) * 16777619u;
+    fclose(f);
+    return sum;
+}
+
+/* Where the .missed file is (the top of this file), into b->missed_at
+   and missed; an old one is copied there first. */
+static void find_missed(struct build *b, char *missed, size_t n) {
+    char old[PATH_MAX];
+    snprintf(b->missed_at, sizeof b->missed_at, "%s/%s.%08x", build_dir, b->name, file_sum(b->rom));
+    snprintf(missed, n, "%s.missed", b->missed_at);
+    if (exists(missed)) return;
+    snprintf(old, sizeof old, "%s.missed", b->files_at);
+    if (!exists(old)) snprintf(old, sizeof old, "%s.missed", b->rom);
+    if (exists(old)) os_copy(old, missed);      /* (if it can't: learned again) */
+}
+
 int build_run(struct build *b, const char *rom) {
     char why[128], cfile[PATH_MAX], gobj[PATH_MAX], missed[PATH_MAX], rtdir[PATH_MAX];
     char rdir[PATH_MAX], recomp[PATH_MAX], inc[PATH_MAX + 2], msg[512];
@@ -457,8 +487,8 @@ int build_run(struct build *b, const char *rom) {
     build_name(rom, b->name, sizeof b->name);
     snprintf(b->out, sizeof b->out, "%s/%s%s", build_dir, b->name, os_exe_ext());
     snprintf(b->log, sizeof b->log, "%s/%s.log", build_dir, b->name);
-    /* Where ROM.missed and ROM.sav are kept: beside the ROM if its folder
-       can be written, otherwise here, as NAME.missed and NAME.sav. */
+    /* Where ROM.sav and save states are kept: beside the ROM if its
+       folder can be written, otherwise here, as NAME.sav and so on. */
     char rom_dir[PATH_MAX];
     snprintf(rom_dir, sizeof rom_dir, "%s", rom);
     char *cut = (char *)os_last_sep(rom_dir);
@@ -489,7 +519,7 @@ int build_run(struct build *b, const char *rom) {
     /* Up to date? Then nothing to build. */
     char stamp[PATH_MAX], want[PATH_MAX * 2 + 256], have[sizeof want];
     snprintf(stamp, sizeof stamp, "%s/%s.stamp", build_dir, b->name);
-    snprintf(missed, sizeof missed, "%s.missed", b->files_at);
+    find_missed(b, missed, sizeof missed);
     stamp_text(rom, missed, want, sizeof want);
     FILE *sf = fopen(stamp, "r");
     have[0] = 0;

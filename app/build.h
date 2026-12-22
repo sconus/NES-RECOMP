@@ -17,8 +17,10 @@ struct build {
     char name[256];                 /* its name, for files and the screen */
     char out[PATH_MAX];             /* the program built */
     char log[PATH_MAX];             /* everything the tools printed */
-    char files_at[PATH_MAX];        /* FILES_AT.missed, FILES_AT.sav: the ROM's
+    char files_at[PATH_MAX];        /* FILES_AT.sav, save states: the ROM's
                                        path, or the build folder's NAME */
+    char missed_at[PATH_MAX];       /* MISSED_AT.missed: the build folder's
+                                       NAME.CHECKSUM */
     char error[512];                /* why it failed, for the screen */
     atomic_int stage;               /* ST_*, the stage running now */
     atomic_int state;               /* B_* */

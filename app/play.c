@@ -1,8 +1,8 @@
 /* nesrecomp app: playing a built game. The program the build made runs
    on its own (its own window, sound and keys), with the ROM as its
    argument, like `make run`; its output goes to build/NAME.game.log.
-   Like `make run`, it writes the spots it had to interpret to ROM.missed
-   beside the ROM when it quits, and the next build of that ROM uses
+   Like `make run`, it writes the spots it had to interpret to a .missed
+   file when it quits (in the app's folder: build.c), and the next build of that ROM uses
    them, so a game gets faster as it is played.
 
    How it ended, for the app's screen:

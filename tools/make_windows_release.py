@@ -99,16 +99,19 @@ USING IT
   support page), H shows "under the hood" for the last game; there, C
   shows its code. K shows the keys' cards again.
 - Games get faster as you play them: the places the game ran in the
-  interpreter are written to <game>.missed beside the game file, and
-  the next build translates them too.
+  interpreter are kept in the app's folder (.missed files), and the
+  next build translates them too.
 
 WHERE THINGS GO
 - The games it builds, their logs and its settings:
   %LOCALAPPDATA%\\NES RECOMP (in your user folder, AppData\\Local;
   safe to delete; games are just built again).
 - Recordings (MP4) and pictures: Videos\\NES RECOMP in your user folder.
-- <game>.missed and <game>.sav (battery saves): beside the game file,
+- <game>.sav (battery saves) and save states: beside the game file,
   or in the app's folder if that one can't be written.
+- Any <game>.missed files beside your games are from an earlier version.
+  The app copies each one the next time you play its game, and you can
+  delete it after that.
 
 SUPPORTING IT
 NES RECOMP is free. If you'd like to support it, and the Polygon

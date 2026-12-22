@@ -431,6 +431,7 @@ The built program takes options after the ROM path:
     --dump-text        with --frames: print the screen's tiles as text
     --no-save          don't load or write <rom>.sav (battery RAM)
     --files-at P       keep <rom>.missed and <rom>.sav as P.missed, P.sav
+    --missed-at P      keep <rom>.missed alone as P.missed
     --wav FILE         write the sound to a WAV file
     --record FILE      record the run to a movie (V does it in the window)
     --record-dir D     where V's movies and P's pictures go
@@ -572,10 +573,12 @@ it: you bring your own.
   save states. N or Esc keeps it. A ROM that fails to build never goes
   on the shelf.
 - **It gets faster as you play:** like `make run`, each game writes the
-  spots it had to interpret to `<rom>.missed` beside the ROM, and the
-  next build uses them. Battery saves go to `<rom>.sav` there too. If
-  the ROM's folder can't be written (a locked disk, say), both are kept
-  in the app's own folder instead.
+  spots it had to interpret to a `.missed` file, and the next build uses
+  them. The app keeps these files in its own folder, with the builds; one
+  that is already beside a ROM is copied there the first time, and never
+  changed (you can delete it afterwards). Battery saves (`<rom>.sav`) and
+  save states stay beside the ROM. If the ROM's folder can't be written
+  (a locked disk, say), they are kept in the app's own folder too.
 - **Under the hood:** after a game (and with H on the drop screen, for
   the last game), the TV shows how many 6502 instructions were
   translated to C, what share of the instructions the game ran were C
@@ -671,7 +674,7 @@ build takes seconds and nothing else needs installing.
 - **Where things go:** builds, logs and settings in
   `%LOCALAPPDATA%\NES RECOMP`; recordings (MP4, H.264 and AAC, through
   Windows's Media Foundation) and pictures in `Videos\NES RECOMP`;
-  `.missed` and `.sav` beside the ROM, as on the Mac.
+  `.sav` and save states beside the ROM, as on the Mac.
 
 Building it from this project, on the Mac (Zig builds Windows programs
 here too):

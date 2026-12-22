@@ -78,7 +78,7 @@ To look at in step 6: the wiki lists more mapper 210 games often marked
 Famista '91 to '94, Heisei Tensai Bakabon). They reach a picture today;
 whether they play right as 19 isn't known.
 
-### 2. The .missed files out of the ROM folder
+### 2. The .missed files out of the ROM folder (done)
 Asked for on December 21, 2026. The app keeps each game's `.missed` file
 (its notes on code it had to interpret) in its own folder, with the
 game's build: `~/Library/Application Support/NES RECOMP` on the Mac, its
@@ -90,6 +90,24 @@ equivalent on Windows. `.sav` files and save states stay beside the ROM.
 - `make game` and the test suite keep working as they do now.
 - Checks: nothing new appears in the ROM folder; old notes are used;
   saves and states don't move; removing a game from the library.
+
+Done:
+- The app keeps them as `NAME.CHECKSUM.missed` in its build folder. The
+  checksum is the ROM file's: `Game (U).nes` and `Game [U].nes` build
+  under one NAME, and their notes must not mix.
+- The runtime's new `--missed-at P` moves the `.missed` file alone;
+  `--files-at` works as before (`make game` and the suites use neither
+  or only that one).
+- An old file is copied when the game is next built or played from the
+  app, only if the app has none yet, and is left as it was.
+- Removing a game from the shelf keeps its notes, as before.
+- A game run by hand, without the app, still writes beside its ROM.
+
+Checks: new ones in `check_app.py` and `check_standalone.py`; 12 breaks
+of 12 caught, the control clean. The full test ROM suite passes but for
+the known test28, as do the recording, menu and title suites; save
+states were run on a sample. `check_standalone.py` had one check that
+failed on a folder with a space in its name: fixed.
 
 ### 3. Mappers 33, 87, 113, 118 and 232
 33 files in the test. Their headers name these mappers; whether each header

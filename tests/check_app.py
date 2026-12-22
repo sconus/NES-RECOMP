@@ -952,6 +952,10 @@ def main():
         cmd = [app, "--build", rom, "--build-dir", bdir] + (["--trace-progress"] if trace else [])
         return run_app(cmd, env)
 
+    def notes_of(bdir, name):           # NAME.CHECKSUM.missed (build.c)
+        pat = re.compile(re.escape(name) + r"\.[0-9a-f]{8}\.missed$")
+        return sorted(os.path.join(bdir, f) for f in os.listdir(bdir) if pat.match(f))
+
     def stages_of(out):
         return [int(m) for m in re.findall(r"^stage (\d)/5", out, re.M)]
 
@@ -980,8 +984,8 @@ def main():
     check("build: the program runs and passes its test",
           ran is not None and "test status at $6000: $00" in ran.stderr,
           "no program" if ran is None else ran.stderr[-120:])
-    # Playing it wrote a .missed beside the ROM: the next build takes it in;
-    # the one after has nothing new.
+    # Run by itself (not by the app), it wrote a .missed beside the ROM: the
+    # next build takes a copy; the one after has nothing new.
     build(spaced, builds, trace=False)
     code, out = build(spaced, builds, trace=False)
     check("build again, nothing changed: up to date, no stage run",
@@ -997,12 +1001,15 @@ def main():
     check("the ROM changed: built again, no runtime file compiled",
           code == 0 and stages_of(out) == [1, 2, 3, 4, 5] and "runtime: 0 of %d" % RT_N in out,
           rt.group(0) if rt else "exit %d, stages %s" % (code, stages_of(out)))
-    with open(spaced + ".missed", "w") as f:    # a .missed file appears: again
-        f.write("")
+    notes = notes_of(builds, "my_game__test_")
+    with open(notes[0] if notes else os.path.join(OUT, "no-notes"), "a") as f:
+        f.write("00:E000\n")                    # the .missed file changes: again
     code, out = build(spaced, builds, trace=False)
-    check("a .missed file appeared: built again", code == 0 and stages_of(out) == [1, 2, 3, 4, 5],
+    check("its .missed file changed: built again", code == 0 and stages_of(out) == [1, 2, 3, 4, 5],
           "exit %d, stages %s" % (code, stages_of(out)))
-    os.remove(spaced + ".missed")
+    for f in [spaced + ".missed"] + notes:
+        if os.path.exists(f):
+            os.remove(f)
     build(spaced, builds, trace=False)
     os.remove(exe)                              # the program gone, its record kept
     code, out = build(spaced, builds, trace=False)
@@ -1024,8 +1031,10 @@ def main():
     if os.path.exists(nestest + ".missed"):
         code, out = build(nestest, builds, trace=False)
         log = open(os.path.join(builds, "nestest.log")).read() if code == 0 else ""
-        check("a ROM's .missed file goes to the recompiler",
-              code == 0 and "--missed " + nestest + ".missed" in log, "exit %d" % code)
+        kept = notes_of(builds, "nestest")
+        check("a .missed file beside the ROM: copied to the build folder, and the copy goes to the recompiler",
+              code == 0 and len(kept) == 1 and "--missed " + kept[0] in log
+              and open(kept[0]).read() == open(nestest + ".missed").read(), "exit %d, %s" % (code, kept))
     fake = os.path.join(OUT, "fakeroot")
     shutil.rmtree(fake, ignore_errors=True)
     shutil.copytree(os.path.join(ROOT, "runtime"), os.path.join(fake, "runtime"))
@@ -1123,16 +1132,51 @@ def main():
     check("build and play: the game ran (its test passed)", "test status at $6000: $00" in text_log,
           "no result in its log")
     first = re.search(r"(\d+) spot\(s\) ran in the interpreter", text_log)
-    check("the game wrote its .missed beside the ROM", os.path.exists(game + ".missed"),
-          "no %s" % os.path.basename(game + ".missed"))
+    kept = notes_of(pb, "basics")
+    check("its .missed is in the build folder, and nothing new beside the ROM",
+          len(kept) == 1 and os.path.getsize(kept[0]) > 0 and os.listdir(proms) == ["basics.nes"],
+          "%s, beside the ROM: %s" % (kept, sorted(os.listdir(proms))))
     code, out = play("--build", game, "--build-dir", pb, "--then-play", "--play-args", headless)
     blog = open(os.path.join(pb, "basics.log")).read()
     text_log = open(glog).read() if os.path.exists(glog) else ""
     again = re.search(r"(\d+) spot\(s\) ran in the interpreter", text_log)
     check("the next build uses it, and less is interpreted",
-          code == 0 and "--missed " + game + ".missed" in blog and first and again
+          code == 0 and len(kept) == 1 and "--missed " + kept[0] in blog and first and again
           and int(again.group(1)) < int(first.group(1)),
           "exit %d, interpreted %s then %s" % (code, first and first.group(1), again and again.group(1)))
+    # Notes an earlier version left beside a ROM; two ROMs of one NAME; a
+    # battery save.
+    nroms = os.path.join(OUT, "notes_roms")
+    shutil.rmtree(nroms, ignore_errors=True)
+    os.makedirs(nroms)
+    nb = os.path.join(OUT, "builds_notes")
+    shutil.rmtree(nb, ignore_errors=True)
+    one, two = os.path.join(nroms, "same (U).nes"), os.path.join(nroms, "same [U].nes")
+    shutil.copy(os.path.join(ROOT, "tests", "bandai_lz.nes"), one)
+    shutil.copy(os.path.join(ROOT, "tests", "nestest.nes"), two)
+    old = {one: "00:8000\n", two: "00:C100\n"}
+    for rom_, text in old.items():
+        with open(rom_ + ".missed", "w") as f:
+            f.write(text)
+        os.utime(rom_ + ".missed", (1500000000, 1500000000))
+    play("--build", one, "--build-dir", nb)
+    k1 = notes_of(nb, "same__U_")
+    play("--build", two, "--build-dir", nb)
+    k2 = [f for f in notes_of(nb, "same__U_") if f not in k1]
+    check("two ROMs whose builds share a name: each its own notes",
+          len(k1) == 1 and len(k2) == 1 and open(k1[0]).read() == old[one] and open(k2[0]).read() == old[two],
+          "%s, %s" % (k1, k2))
+    with open((k1 or [os.path.join(OUT, "no-notes")])[0], "a") as f:
+        f.write("00:8003\n")
+    code, out = play("--build", one, "--build-dir", nb, "--then-play", "--play-args", "--headless --frames 120")
+    check("notes already in the build folder: not copied over again",
+          code == 0 and len(k1) == 1 and "00:8003" in open(k1[0]).read(), last_line(out))
+    check("the old .missed files: left as they were",
+          all(open(r_ + ".missed").read() == t_ and os.path.getmtime(r_ + ".missed") == 1500000000
+              for r_, t_ in old.items()), "changed")
+    check("a battery save: still beside the ROM", sorted(os.listdir(nroms)) == sorted(
+          [os.path.basename(f) for f in (one, one + ".missed", one + ".sav", two, two + ".missed")]),
+          "%s" % sorted(os.listdir(nroms)))
     jam = os.path.join(proms, "jam.nes")
     with open(jam, "wb") as f:                  # made here: every byte $02
         prg = bytearray([0x02] * 0x4000)
@@ -1321,6 +1365,9 @@ def main():
     want_c = "--controls " + os.path.join(OUT, "controls.txt").replace("\\", "/")
     check("the app gives the game its keys' file (controls.txt in the build folder)",
           want_c in got.replace("\\", "/"), repr(got))
+    check("the app tells the game to keep its .missed in the build folder",
+          "--missed-at " + os.path.join(OUT, "game.1").replace("\\", "/") + " " in got.replace("\\", "/")
+          and "--files-at" not in got, repr(got))
     # The title picture (PLAN-library.md step 3): asked for while there's
     # none (game.title in the build folder), not once there is one.
     title = os.path.join(OUT, "game.title")
@@ -1436,7 +1483,8 @@ def main():
             return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=300)
 
         def stopped_at_1(r):
-            made = sorted(f for f in os.listdir(ncdir) if f.startswith("no_compiler")) \
+            made = sorted(f for f in os.listdir(ncdir) if f.startswith("no_compiler")
+                          and not f.endswith(".missed")) \
                 if os.path.isdir(ncdir) else []
             return (r.returncode == 1 and "screen: needcc" in r.stdout and stages_of(r.stdout) == [1]
                     and "error: needs Apple's C compiler: xcode-select --install" in r.stdout

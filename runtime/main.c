@@ -192,12 +192,13 @@ void note_missed(uint16_t a) {
 
 /* Where <rom>.missed and <rom>.sav are kept: beside the ROM, or, with
    --files-at P, P.missed and P.sav (the nesrecomp app's own folder, when
-   the ROM's folder can't be written). */
-static const char *files_at;
+   the ROM's folder can't be written). --missed-at P moves the .missed
+   file alone (the app always keeps it in its own folder). */
+static const char *files_at, *missed_at;
 
 static void save_missed(void) {
     char path[1024], line[64];
-    snprintf(path, sizeof path, "%s.missed", files_at);
+    snprintf(path, sizeof path, "%s.missed", missed_at ? missed_at : files_at);
     int banks = code_banks();
     /* Merge with earlier runs so discoveries accumulate across passes.
        Plain "AAAA" lines (the old format) mean the power-on bank. */
@@ -1257,6 +1258,7 @@ static void usage(const char *prog) {
         "  --dump-text        with --frames: print the screen's tiles as text\n"
         "  --no-save          don't load or write <rom>.sav (battery RAM)\n"
         "  --files-at P       keep <rom>.missed and <rom>.sav as P.missed, P.sav\n"
+        "  --missed-at P      keep <rom>.missed alone as P.missed\n"
         "  --wav FILE         write the sound to a WAV file\n"
         "  --record FILE      record the run to a movie (.mov; .mp4 on Windows; V does it)\n"
         "  --record-dir D     where V's movies and P's pictures go\n"
@@ -1362,6 +1364,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--dump-text")) dump_text = 1;
         else if (!strcmp(a, "--no-save")) no_save = 1;
         else if (!strcmp(a, "--files-at") && more) files_at = argv[++i];
+        else if (!strcmp(a, "--missed-at") && more) missed_at = argv[++i];
         else if (!strcmp(a, "--wav") && more) wav_path = argv[++i];
         else if (!strcmp(a, "--record") && more) record_path = argv[++i];
         else if (!strcmp(a, "--record-dir") && more) record_dir = argv[++i];
