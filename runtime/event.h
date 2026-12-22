@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* The NMI line went active at PPU dot `at_dot` (counted like ppu.dots;
-   the CPU's clock is cycles * 3 in these units). */
+   the CPU's clock is cycle_dots(cycles) in these units). */
 void cpu_request_nmi(uint64_t at_dot);
 /* The NMI was withdrawn before the CPU noticed it (e.g. $2002 was read
    right as vblank started). */
@@ -15,7 +15,7 @@ void cpu_cancel_nmi(void);
 #define IRQ_APU    2u
 #define IRQ_DISK   4u     /* the FDS drive's byte transfer (the timer is IRQ_MAPPER) */
 void cpu_set_irq(unsigned source, int active);
-/* The same, saying when it happened (in PPU dots, cycles * 3), for
+/* The same, saying when it happened (in PPU dots, cycle_dots), for
    sources that run on their own clock (the APU). */
 void cpu_set_irq_at(unsigned source, int active, uint64_t at_dot);
 

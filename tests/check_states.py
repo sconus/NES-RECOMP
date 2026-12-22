@@ -207,7 +207,8 @@ def state_run(cmd, want=None):
 
 def refusals(tests):
     """State files that must be refused, whole: from another game, an
-    older format, not a state at all, cut short."""
+    older format, not a state at all, cut short; and one of the same game
+    saved at the other timing (NTSC or PAL)."""
     good = [t for t in tests if t.get("state_file") and os.path.exists(t["state_file"])]
     roms = {}
     for t in good:
@@ -219,6 +220,9 @@ def refusals(tests):
     bad = os.path.join(OUT, "refused.state")
     cases = [
         ("from another game", a["state_file"], b, "IS ANOTHER GAME'S"),
+        ("from the same game at the other timing", a["state_file"],
+         dict(a, cmd=a["cmd"] + ["--region", "ntsc" if "pal" in a["cmd"] else "pal"]),
+         "IS ANOTHER GAME'S"),
         ("an older format", data[:16] + (0).to_bytes(4, "little") + data[20:], a,
          "IS AN OLDER FORMAT"),
         ("not a state", b"NESRECOMP STATX\n" + data[16:], a, "ISN'T A STATE"),

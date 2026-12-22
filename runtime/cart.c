@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cart.h"
+#include "region.h"
 #include "fds.h"
 #include "header_fixes.h"
 #include "nsf.h"
@@ -80,10 +81,8 @@ static void read_header(const char *path, const uint8_t *h, long file_size) {
     if (cart.chr_size % 0x400)
         fail(path, "CHR ROM is not a whole number of 1 KB banks");
     /* What the runtime reads but doesn't model. */
-    static const char *timing[] = { "NTSC", "PAL", "multi-region", "Dendy" };
-    if (cart.timing == 1 || cart.timing == 3)
-        fprintf(stderr, "%s: made for a %s console; it runs at NTSC speed\n",
-                path, timing[cart.timing]);
+    if (cart.timing == 3)
+        fprintf(stderr, "%s: made for a Dendy console; it runs at NTSC speed\n", path);
     static const char *console[] = { "NES/Famicom", "Vs. System",
                                      "PlayChoice-10", "extended console type" };
     if (cart.console)
@@ -260,4 +259,62 @@ void cart_print_info(const char *path) {
            " expansion device $%02X (%s)\n",
            timing[cart.timing], console[cart.console], cart.console_ext,
            cart.misc_roms, cart.exp_device, cart_device_name(cart.exp_device));
+}
+
+/* ---- NTSC or PAL (region.h) ---- */
+
+int pal;
+
+/* What one word of a file name's "(...)" says: 1 a PAL region, -1 an NTSC
+   one, 2 "PAL" itself, -2 "NTSC", 0 nothing. No-Intro's names spell the
+   region out; GoodNES's use letters. */
+static int region_word(const char *w, size_t n) {
+    static const struct { const char *word; int says; } words[] = {
+        { "PAL", 2 }, { "NTSC", -2 },
+        { "Europe", 1 }, { "Germany", 1 }, { "France", 1 }, { "Spain", 1 },
+        { "Italy", 1 }, { "Sweden", 1 }, { "Scandinavia", 1 }, { "Netherlands", 1 },
+        { "UK", 1 }, { "United Kingdom", 1 }, { "Australia", 1 },
+        { "E", 1 }, { "G", 1 }, { "F", 1 }, { "SW", 1 }, { "A", 1 },
+        { "USA", -1 }, { "Japan", -1 }, { "World", -1 }, { "Canada", -1 },
+        { "Korea", -1 }, { "U", -1 }, { "J", -1 }, { "JU", -1 }, { "UE", -1 },
+        { "JUE", -1 }, { "W", -1 },
+    };
+    for (size_t i = 0; i < sizeof words / sizeof *words; i++)
+        if (strlen(words[i].word) == n && !memcmp(words[i].word, w, n)) return words[i].says;
+    return 0;
+}
+
+int region_name_is_pal(const char *path) {
+    const char *name = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    int is_pal = 0, is_ntsc = 0;
+    for (const char *p = name; (p = strchr(p, '(')); ) {
+        p++;
+        while (*p && *p != ')') {
+            size_t n = strcspn(p, ",)");
+            int says = region_word(p, n);
+            if (says == 2 || says == -2) return says > 0;
+            if (says == 1) is_pal = 1;
+            if (says == -1) is_ntsc = 1;
+            p += n;
+            while (*p == ',' || *p == ' ') p++;
+        }
+    }
+    return is_pal && !is_ntsc;
+}
+
+void region_choose(int asked, const char *path) {
+    pal = 0;
+    if (cart.mapper == MAPPER_FDS || cart.mapper == MAPPER_NSF) {
+        if (asked == REGION_PAL)
+            fprintf(stderr, "--region pal: a disk or music file always runs as NTSC\n");
+        return;
+    }
+    const char *why = "--region";
+    if (asked != REGION_AUTO) pal = asked == REGION_PAL;
+    else if (cart.nes2) { pal = cart.timing == 1; why = "its header"; }
+    else { pal = region_name_is_pal(path); why = "its file name"; }
+    if (pal)
+        fprintf(stderr, "European (PAL) timing, 50 frames a second, by %s\n", why);
 }

@@ -110,7 +110,7 @@ MENU = [["tests/check_menu.py"]]
 def wrong_rate(w):
     sub(w, "runtime/record_win.c", "set_pair(a, &MF_MT_FRAME_RATE, FRAME_DEN, FRAME_NUM);",
         "set_pair(a, &MF_MT_FRAME_RATE, 60, 1);")
-    sub(w, "runtime/record_win.c", "{ return (n * 10482736 + 31) / 63; }", "{ return n * 10000000 / 60; }")
+    sub(w, "runtime/record_win.c", "return (n * 10482736 + 31) / 63;", "return n * 10000000 / 60;")
 
 
 def pc_compiler(w):

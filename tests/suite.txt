@@ -559,3 +559,29 @@ frame 60 tests/sunsoft4_picture.nes
 # sliding a pixel a frame (a regression picture). It's there so the
 # save-state test (make test-states) sees a forgotten IRQ counter.
 frame 120 tests/mmc3_split.nes
+
+# --- European (PAL) timing, runtime/region.h. blargg ran these on a PAL NES.
+text 600 pal_apu_tests/01.len_ctr.nes --region=pal
+text 600 pal_apu_tests/02.len_table.nes --region=pal
+text 600 pal_apu_tests/03.irq_flag.nes --region=pal
+text 600 pal_apu_tests/04.clock_jitter.nes --region=pal
+text 600 pal_apu_tests/05.len_timing_mode0.nes --region=pal
+text 600 pal_apu_tests/06.len_timing_mode1.nes --region=pal
+text 600 pal_apu_tests/07.irq_flag_timing.nes --region=pal
+text 600 pal_apu_tests/08.irq_timing.nes --region=pal
+text 600 pal_apu_tests/10.len_halt_timing.nes --region=pal
+text 600 pal_apu_tests/11.len_reload_timing.nes --region=pal
+# The project's own (make_pal_test.py): frame and vblank lengths, no
+# skipped dot, sample rates. Its NES 2.0 header says PAL.
+result 1200 tests/pal.nes
+# An American ROM on PAL: the same notes, lower by the CPU clocks' ratio.
+tones 420 tests/apu_tones.nes 409.1@1,818.2@-,409.1@0.509,409.1@0.927,409.1@1 --region=pal
+# PAL's noise periods (the recording), and its emphasis bits, whose red and
+# green are swapped (the picture).
+audio 330 tests/pal_noise.nes
+frame 60 tests/pal_tint.nes
+# Demos written for a PAL console: each tears at NTSC timing.
+frame 300 nmi_sync/demo_pal.nes --region=pal
+frame 300 window5/colorwin_pal.nes --region=pal
+frame 300 other/window_old_pal.nes --region=pal
+frame 300 other/window2_pal.nes --region=pal

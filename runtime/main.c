@@ -11,6 +11,7 @@
 #include "event.h"
 #include "gamepad.h"
 #include "cart.h"
+#include "region.h"
 #include "fds.h"
 #include "cycles.h"
 #include "input.h"
@@ -1280,6 +1281,9 @@ static void usage(const char *prog) {
         "  --input FILE       scripted button presses (see README.md)\n"
         "  --state-test N M   run N frames, save a state, run M more, load it and\n"
         "                     check the M frames come out the same (headless)\n"
+        "  --region R         auto (default), ntsc (60 frames a second) or pal (50,\n"
+        "                     European); auto goes by a NES 2.0 header, else by the\n"
+        "                     file's name: (Europe), (E), (PAL)...\n"
         "  --rewind-frames N  how many frames Backspace can go back (default 600,\n"
         "                     10 seconds; 0: no rewind)\n"
         "  --rewind-test N M  play N + M frames, rewind M, play forward again, and\n"
@@ -1347,6 +1351,7 @@ int main(int argc, char **argv) {
     mapper_init();
     uint16_t start = rd(0xFFFC) | (rd(0xFFFD) << 8);
     int scale = 3, no_save = 0, mute = 0, song = 0, input_option = 0;
+    int region_asked = REGION_AUTO;
     for (int i = 2; i < argc; i++) {
         const char *a = argv[i];
         int more = i + 1 < argc;
@@ -1369,6 +1374,13 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--record") && more) record_path = argv[++i];
         else if (!strcmp(a, "--record-dir") && more) record_dir = argv[++i];
         else if (!strcmp(a, "--mute")) mute = 1;
+        else if (!strcmp(a, "--region") && more) {
+            const char *w = argv[++i];
+            if (!strcmp(w, "auto")) region_asked = REGION_AUTO;
+            else if (!strcmp(w, "ntsc")) region_asked = REGION_NTSC;
+            else if (!strcmp(w, "pal")) region_asked = REGION_PAL;
+            else { fprintf(stderr, "--region: auto, ntsc or pal\n"); return 1; }
+        }
         else if (!strcmp(a, "--volume") && more) {
             volume = atoi(argv[++i]);
             if (volume < 1 || volume > 10) { fprintf(stderr, "--volume: 1 to 10\n"); return 1; }
@@ -1442,9 +1454,15 @@ int main(int argc, char **argv) {
             if (*end || n < 0 || n > 255) usage(argv[0]);
             vaus_left = (int)n;
         }
-        else if (!strcmp(a, "--info")) { cart_print_info(rom_path); return 0; }
+        else if (!strcmp(a, "--info")) {
+            cart_print_info(rom_path);
+            region_choose(region_asked, rom_path);
+            printf("  runs with %s timing\n", pal ? "PAL" : "NTSC");
+            return 0;
+        }
         else usage(argv[0]);
     }
+    region_choose(region_asked, rom_path);
     /* An NSF has no reset vector: the runtime's driver calls its routines. */
     if (cart.mapper == MAPPER_NSF) {
         start = nsf_start(song);
@@ -1532,6 +1550,8 @@ int main(int argc, char **argv) {
            when it still ran as the wrong board doesn't fit. */
         uint64_t sum = game_checksum(rom_path);
         if (cart_corrected_from >= 0) sum ^= (uint64_t)cart.mapper << 48;
+        /* So is its timing: a state's clocks only fit the one it ran at. */
+        if (pal) sum ^= (uint64_t)1 << 40;
         state_set_game(sum);
         if (state_out || state_in) state_use_file(state_out ? state_out : state_in, "STATE");
         else if (!state_test_on) use_slot(1);

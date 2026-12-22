@@ -15,6 +15,7 @@
 #include "state.h"
 #include "menu.h"
 #include "video.h"
+#include "region.h"
 
 /* The window's own shortcuts: Cmd on the Mac, Ctrl on Windows (where the
    Windows key belongs to Windows). */
@@ -35,7 +36,7 @@ static const char *window_title;
 /* ---- sound -------------------------------------------------------------
 
    The APU makes 48 kHz samples; each frame they go into SDL's audio
-   queue. The video keeps the beat (60.0988 frames a second), so the
+   queue. The video keeps the beat (60.0988 frames a second, PAL 50.0070), so the
    sound has to follow it: if the queue grows, the APU is producing a
    touch too fast for this Mac's sound card, and the other way round. A
    small correction to the APU's sample clock (at most 0.5%, far too
@@ -128,9 +129,6 @@ void video_set_muted(int on) {
     SDL_SetWindowTitle(window, title);
 }
 
-/* An NTSC NES makes 60.0988 frames a second (39375000/655171). */
-#define FRAMES_PER_SEC_NUM 39375000ull
-#define FRAMES_PER_SEC_DEN 655171ull
 
 static void sdl_fail(const char *what) {
     fprintf(stderr, "%s: %s\n", what, SDL_GetError());
@@ -162,8 +160,8 @@ void video_init(int scale, const char *title) {
     if (!texture) sdl_fail("SDL_CreateTexture");
     atexit(SDL_Quit);
 
-    ticks_per_frame_1x = SDL_GetPerformanceFrequency() * FRAMES_PER_SEC_DEN /
-                      FRAMES_PER_SEC_NUM;
+    ticks_per_frame_1x = SDL_GetPerformanceFrequency() * (uint64_t)FRAME_NUM /
+                      (uint64_t)FRAME_DEN;     /* 60.0988 a second, PAL 50.0070 */
     next_frame_at = SDL_GetPerformanceCounter() + ticks_per_frame_1x;
 }
 

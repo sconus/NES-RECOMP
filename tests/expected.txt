@@ -286,3 +286,21 @@ tests/bandai_both.nes	pass
 tests/sunsoft4_switch.nes	pass
 tests/sunsoft4_picture.nes	frame:49224aa7
 tests/mmc3_split.nes	frame:9b24b929
+pal_apu_tests/01.len_ctr.nes --region=pal	pass
+pal_apu_tests/02.len_table.nes --region=pal	pass
+pal_apu_tests/03.irq_flag.nes --region=pal	pass
+pal_apu_tests/04.clock_jitter.nes --region=pal	pass
+pal_apu_tests/05.len_timing_mode0.nes --region=pal	pass
+pal_apu_tests/06.len_timing_mode1.nes --region=pal	pass
+pal_apu_tests/07.irq_flag_timing.nes --region=pal	pass
+pal_apu_tests/08.irq_timing.nes --region=pal	pass
+pal_apu_tests/10.len_halt_timing.nes --region=pal	pass
+pal_apu_tests/11.len_reload_timing.nes --region=pal	pass
+tests/pal.nes	pass
+tests/apu_tones.nes --region=pal	pass
+tests/pal_noise.nes (sound)	audio:cb392f62
+tests/pal_tint.nes	frame:16da1ebe
+nmi_sync/demo_pal.nes --region=pal	frame:4f8133d3
+window5/colorwin_pal.nes --region=pal	frame:805f55f6
+other/window_old_pal.nes --region=pal	frame:4768654b
+other/window2_pal.nes --region=pal	frame:62d28eeb

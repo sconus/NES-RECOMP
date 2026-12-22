@@ -144,9 +144,38 @@ the same C. Breaks: 21 of 21 caught, after one test was strengthened. 80
 random games that already worked: the same picture, all 80.
 Counts now: 1,643 Intro, 14 Loads, 88 Nothing.
 
-### 4. European timing
+### 4. European timing (done)
 312 lines, 3.2 picture dots per CPU cycle, 50 frames a second, and the
 sound chip's European tables. Fixes Double Dragon III (Europe).
+
+Done, from the nesdev wiki (`runtime/region.h` has the numbers):
+- **How a game is known as European:** `--region pal` or `ntsc`, then a
+  NES 2.0 header, then the file's name: "(Europe)", "(E)", "(PAL)", a
+  European country or Australia. "(USA, Europe)" stays at 60. The name
+  wasn't in this plan's first list, but none of the 1,082 iNES files in
+  the main folder says anything in its header, so nothing else could tell.
+- **Double Dragon III** crashes at US timing (unknown opcode `$32`) and
+  plays at European: title, story, first fight.
+- **All 164 files with European names** were run at both timings. None
+  is worse. The 17 that don't start or are too slow to build for this
+  test are the same ones as before.
+- A state saved at the other timing is refused, as its clocks don't fit.
+  So states of European games saved before this step no longer load
+  (`--region ntsc` still loads them).
+- Not modelled: PAL's black border, sprite memory closing after
+  vblank's first 24 lines, and Dendy (Russian clone) timing.
+
+Checks: blargg's ten PAL sound tests, which passed on a real PAL NES, all
+pass; at US timing seven fail. Four demos written for PAL consoles draw
+cleanly and tear at US timing. Three ROMs of the project's own
+(`make_pal_test.py`). Movies are 50.0070 frames a second. Breaks: 22 of
+22 caught, after a noise test was added for two that weren't. 80 random
+games without European names: the same picture, all 80.
+Counts now: 1,644 Intro, 13 Loads, 88 Nothing.
+
+Also fixed: two checks in `tests/check_app.py` that failed on Windows in
+steps 2 and 3. They compared a path written with `/` to one with `\`;
+the app itself was right.
 
 ### 5. Slow builds
 Split the one large function, or find a compiler setting that avoids the

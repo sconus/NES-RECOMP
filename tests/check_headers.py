@@ -129,6 +129,38 @@ CASES = [
      header(b4=8, b5=16, b6=0xB0), W144[:-1] + b"\x01", dict(mapper=11)),
 ]
 
+# Which timing a game runs with (runtime/region.h): (file name, header byte
+# 12 of an NES 2.0 header or None for iNES 1.0, --region or None, PAL?)
+REGIONS = [
+    ("Game (Europe).nes", None, None, 1),
+    ("Game (Europe) (En,Fr,De,Es,It).nes", None, None, 1),
+    ("Game (Spain) (Rev 1) (Unl).nes", None, None, 1),
+    ("Game (Australia).nes", None, None, 1),
+    ("Game (E) [!].nes", None, None, 1),
+    ("Game (Asia) (PAL) (Unl).nes", None, None, 1),
+    ("Game (USA) (PAL).nes", None, None, 1),
+    ("Game (Europe) (NTSC).nes", None, None, 0),
+    ("Game (Asia) (NTSC) (Unl).nes", None, None, 0),
+    ("Game (Asia) (Unl).nes", None, None, 0),
+    ("Game (USA, Europe).nes", None, None, 0),
+    ("Game (Japan).nes", None, None, 0),
+    ("Game (U) [!].nes", None, None, 0),
+    ("Game (World) (Rev A).nes", None, None, 0),
+    ("Europe.nes", None, None, 0),
+    ("Game (Europe.nes", None, None, 0),
+    ("Game.nes", None, None, 0),
+    ("(Europe)/Game (USA).nes", None, None, 0),
+    ("(Europe)/Game.nes", None, None, 0),
+    ("Game (USA).nes", 1, None, 1),
+    ("Game (Europe).nes", 0, None, 0),
+    ("Game (Europe).nes", 2, None, 0),
+    ("Game (Europe).nes", 3, None, 0),
+    ("Game (Europe).nes", None, "ntsc", 0),
+    ("Game (Europe).nes", 1, "ntsc", 0),
+    ("Game (USA).nes", None, "pal", 1),
+    ("Game (Europe).nes", None, "auto", 1),
+]
+
 TIMING = ["NTSC", "PAL", "multi-region", "Dendy"]
 CONSOLE = ["NES/Famicom", "Vs. System", "PlayChoice-10", "extended"]
 
@@ -163,6 +195,28 @@ def runtime_fields(exe, path):
                 console=CONSOLE.index(m4.group(2)),
                 console_ext=int(m4.group(3), 16), misc_roms=int(m4.group(4)),
                 exp_device=int(m4.group(5), 16))
+
+
+def check_regions(exe, tmp):
+    """The runtime's choice of timing, as --info prints it; how many are wrong."""
+    failed = 0
+    for name, timing, option, want in REGIONS:
+        path = os.path.join(tmp, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        h = header(b4=1, b5=1) if timing is None else header(b4=1, b5=1, b7=0x08, b12=timing)
+        with open(path, "wb") as f:
+            f.write(h + bytes(24 * K))
+        r = subprocess.run([exe, path] + (["--region", option] if option else []) + ["--info"],
+                           capture_output=True, text=True)
+        m = re.search(r"  runs with (PAL|NTSC) timing", r.stdout)
+        got = m.group(1) if m else "nothing"
+        ok = got == ("PAL" if want else "NTSC")
+        print("%s  timing: %s%s%s: %s" % (
+            "ok  " if ok else "FAIL", name,
+            "" if timing is None else ", its header says " + TIMING[timing],
+            " --region " + option if option else "", got))
+        failed += not ok
+    return failed
 
 
 def recomp_fields(data):
@@ -204,8 +258,10 @@ def main():
             for line in bad:
                 print("        " + line)
             failed += bool(bad)
+        wrong = check_regions(exe, tmp)
     print("%d of %d header cases agree" % (len(CASES) - failed, len(CASES)))
-    sys.exit(1 if failed else 0)
+    print("%d of %d timings right" % (len(REGIONS) - wrong, len(REGIONS)))
+    sys.exit(1 if failed or wrong else 0)
 
 
 if __name__ == "__main__":

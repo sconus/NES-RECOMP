@@ -212,6 +212,18 @@ def main():
     ok, why = in_sync(m)
     check("each beep starts within a frame of its flash", ok, why)
 
+    # 1b. The same with PAL timing: 50.0070 frames a second.
+    pmov = os.path.join(OUT, "pal.mov")
+    r = run(game, rom, "--region", "pal", "--headless", "--frames", "300", "--record", pmov)
+    pm = Movie(pmov)
+    pv, pa = pm.video or {}, pm.audio or {}
+    check("PAL: 300 frames, each exactly 6448/322445 s (50.0070 a second)",
+          pv.get("frames") == 300 and pv.get("scale") and
+          pv.get("step_min") * 322445 == 6448 * pv.get("scale") and
+          pv.get("step_min") == pv.get("step_max"), "%s; %s" % (pv, last(r.stderr)))
+    check("PAL: its sound is as long as its picture",
+          abs(pa.get("samples", 0) - 300 * 6448 / 322445 * 48000) < 800, "%s" % pa)
+
     # 2. stopped by a signal part way.
     for sig, name in ((signal.SIGINT, "Ctrl+C"), (signal.SIGTERM, "a quit signal")):
         smov = os.path.join(OUT, "stopped %d.mov" % sig)

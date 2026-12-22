@@ -27,12 +27,11 @@ typedef int record_win_c;               /* (so the file is never empty) */
 #include "palette.h"
 #include "ppu.h"
 #include "record.h"
+#include "region.h"
 
 #define SCALE 4
 #define MOVIE_W (NES_WIDTH * SCALE)
 #define MOVIE_H (NES_HEIGHT * SCALE)
-#define FRAME_NUM 655171            /* a frame lasts 655171 / 39375000 s */
-#define FRAME_DEN 39375000
 #define RATE 48000
 
 const char *record_ext(void) { return "mp4"; }
@@ -235,7 +234,11 @@ static void lost(const char *what, HRESULT hr) {
 }
 
 /* Media Foundation's time (100 ns steps) of frame n, and of sample k. */
-static LONGLONG frame_time(long long n) { return (n * 10482736 + 31) / 63; }   /* 655171e7/39375000 = 10482736/63 */
+static LONGLONG frame_time(long long n) {      /* 655171e7/39375000 = 10482736/63 */
+    if (!pal) return (n * 10482736 + 31) / 63;
+    return (n / FRAME_DEN) * FRAME_NUM * 10000000 +
+           ((n % FRAME_DEN) * FRAME_NUM * 10000000 + FRAME_DEN / 2) / FRAME_DEN;
+}
 static LONGLONG sample_time(long long k) { return (k * 625 + 1) / 3; }         /* 1e7/48000 = 625/3 */
 
 /* One sample (a frame, or a piece of sound) to the writer. */

@@ -9,6 +9,7 @@
 #include "mapper.h"
 #include "cycles.h"
 #include "state.h"
+#include "region.h"
 
 uint64_t next_event = UINT64_MAX;
 static int nmi_pending;
@@ -123,7 +124,7 @@ uint16_t brk_vector(void) {
     uint64_t start = cycles;
     cycles = start + BRK_HIJACK_CYCLE;
     ppu_catch_up();
-    int hijack = nmi_pending && nmi_dot + NMI_LATENCY <= cycles * 3;
+    int hijack = nmi_pending && nmi_dot + NMI_LATENCY <= cycle_dots(cycles);
     cycles = start;
     nmi_blocked_until = start + 7 + 1;
     if (hijack) nmi_pending = 0;
@@ -185,7 +186,7 @@ static uint16_t event_work(void) {
     if (mapper.schedule) mapper.schedule();
     uint64_t poll = poll_end();
     if (nmi_pending) {
-        if (nmi_dot + NMI_LATENCY <= poll * 3 && cycles >= nmi_blocked_until) {
+        if (nmi_dot + NMI_LATENCY <= cycle_dots(poll) && cycles >= nmi_blocked_until) {
             nmi_pending = 0;
             nmi_blocked_until = cycles + 7 + 1;
             return 0xFFFA;
@@ -197,7 +198,7 @@ static uint16_t event_work(void) {
     }
     int i_flag = cycles == old_i_until ? old_i : I;
     if (irq_sources && !i_flag) {
-        if (irq_dot + IRQ_LATENCY <= poll * 3 && cycles >= nmi_blocked_until) {
+        if (irq_dot + IRQ_LATENCY <= cycle_dots(poll) && cycles >= nmi_blocked_until) {
             nmi_blocked_until = cycles + 7 + 1;
             return 0xFFFE;           /* the line stays up until acknowledged */
         }

@@ -145,7 +145,7 @@ beside its CHR ROM), 144 AGCI 50282, 172 TXC 22211, 210 Namco 175 and
 - **Game controllers** (`gamepad.c`). Through SDL's game controller
   support, with plugging in and out handled as it happens.
 - **Window and speakers** (`video_sdl.c`). SDL2, 3x size, sharp pixels,
-  paced to the NES's 60.1 frames a second. The video keeps the beat: the
+  paced to the NES's 60.1 frames a second (a European game's 50). The video keeps the beat: the
   APU's sample clock is nudged by at most 0.5% to keep SDL's audio queue
   near 50 ms, so the sound neither drifts nor crackles.
 - **Mappers** (`mapper.c`). The CPU sees ROM through four 8 KB slots and
@@ -160,6 +160,15 @@ beside its CHR ROM), 144 AGCI 50282, 172 TXC 22211, 210 Namco 175 and
   PPU is fetching sprites or background, detects scanlines, supplies
   background tiles itself (extended attributes and the vertical split),
   and has registers and RAM at `$5000-$5FFF`.
+- **European (PAL) timing** (`region.h`). 312 lines and 50 frames a
+  second instead of 262 and 60, 3.2 PPU dots a CPU cycle instead of 3,
+  no skipped dot, the red and green emphasis bits swapped, and the sound
+  chip's own tables. A NES 2.0 header says which a game needs; for older
+  headers, which don't, the file's name does: `(Europe)`, `(E)`, `(PAL)`
+  and the like, but not `(USA, Europe)`. `--region ntsc` or `--region
+  pal` overrides both. Disk and music files always run as NTSC. Not
+  modelled: PAL's black border, and sprite memory closing to writes
+  after vblank's first 24 lines.
 - **Interrupts** (`event.c`). NMI and IRQ timing, decided on the cycle
   the real CPU checks (from each opcode's cycle map, `cycles.c`),
   including the one-instruction delay after CLI/PLP and taken branches,
@@ -432,6 +441,7 @@ The built program takes options after the ROM path:
     --screenshot FILE  with --frames: save the last frame as a PNG
     --dump-text        with --frames: print the screen's tiles as text
     --no-save          don't load or write <rom>.sav (battery RAM)
+    --region R         auto (default), ntsc or pal: 60 or 50 frames a second
     --files-at P       keep <rom>.missed and <rom>.sav as P.missed, P.sav
     --missed-at P      keep <rom>.missed alone as P.missed
     --wav FILE         write the sound to a WAV file
@@ -814,9 +824,10 @@ iNES 1.0, as the wiki says. iNES 1.0 files behave as they always have.
 
   Devices the runtime doesn't have get a warning and standard
   controllers.
-- **Region and console** (bytes 7, 12-14) are only reported: a PAL or
-  Dendy program runs at NTSC speed, and a Vs. System or PlayChoice-10
-  program as an NES, each with a warning.
+- **Region** (byte 12): a PAL program runs with European timing; a Dendy
+  one runs at NTSC speed, with a warning.
+- **Console** (bytes 7, 13, 14) is only reported: a Vs. System or
+  PlayChoice-10 program runs as an NES, with a warning.
 
 ## MMC5's vertical split
 
@@ -1166,6 +1177,9 @@ own. Each `tests/make_*.py` writes a small ROM into `tests/`:
   correct. `make_compat_test.py` writes those of 33, 87, 113, 118 and
   232 (plain, Aladdin, and an Aladdin under an old header), and
   `oam_addr.nes`: drawing sets the PPU's sprite address to 0.
+- `make_pal_test.py`: European timing. `pal.nes` checks the frame's and
+  vblank's length and all 16 sample rates; `pal_tint.nes` the swapped
+  emphasis bits; `pal_noise.nes` plays the 16 noise periods.
 - `make_ram_test.py`: NES 2.0 RAM sizes: no PRG RAM, 2 KB repeated,
   no CHR at all, MMC1 with 32 and 16 KB of banked PRG RAM, and 16 KB of
   CHR RAM. They report on screen (`text`), since a RAM test can't count
@@ -1242,6 +1256,7 @@ or display-only `read_joy3` tests are left out of the suite, and so is
 - [x] Mappers 16, 41, 68, 71, 79, 112, 119, 172, 228
 - [x] Mappers 144, 210, and known wrong headers corrected
 - [x] Mappers 33, 87, 113, 118, 232
+- [x] European (PAL) timing
 - [x] IRQs (MMC3 scanline counter) and battery saves
 - [x] APU: sound through the speakers or a WAV file, frame and DMC IRQs
 - [x] The reset button

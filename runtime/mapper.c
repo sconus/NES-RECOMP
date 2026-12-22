@@ -6,6 +6,7 @@
 #include <math.h>
 #include "cart.h"
 #include "mapper.h"
+#include "region.h"
 #include "nsf.h"
 #include "ppu.h"
 #include "rt.h"
@@ -537,7 +538,7 @@ static void vrc_irq_catch_up(void) {
         if (!vrc.cycle_mode) vrc.prescaler += 341 - 3 * (int)k;
         if (vrc.counter == 0xFF) {
             vrc.counter = vrc.latch;
-            cpu_set_irq_at(IRQ_MAPPER, 1, vrc.irq_time * 3);
+            cpu_set_irq_at(IRQ_MAPPER, 1, cycle_dots(vrc.irq_time));
         } else {
             vrc.counter++;
         }
@@ -1275,7 +1276,7 @@ static void fme_irq_catch_up(void) {
         uint64_t elapsed = now - fme.irq_time;
         if (elapsed > fme.irq_counter) {        /* wrapped past 0 */
             uint64_t at = fme.irq_time + fme.irq_counter + 1;
-            if (fme.irq_ctrl & 1) cpu_set_irq_at(IRQ_MAPPER, 1, at * 3);
+            if (fme.irq_ctrl & 1) cpu_set_irq_at(IRQ_MAPPER, 1, cycle_dots(at));
         }
         fme.irq_counter = (uint16_t)(fme.irq_counter - elapsed);
     }
@@ -1480,7 +1481,7 @@ static void n163_irq_catch_up(void) {
         uint64_t left = 0x7FFFu - n163.irq_counter;
         if (now - n163.irq_time >= left) {
             n163.irq_counter = 0x7FFF;
-            cpu_set_irq_at(IRQ_MAPPER, 1, (n163.irq_time + left) * 3);
+            cpu_set_irq_at(IRQ_MAPPER, 1, cycle_dots(n163.irq_time + left));
         } else {
             n163.irq_counter = (uint16_t)(n163.irq_counter + (now - n163.irq_time));
         }
@@ -2204,7 +2205,7 @@ static void bandai_irq_catch_up(void) {
     if (bandai.enabled) {
         uint64_t elapsed = now - bandai.time;
         if (elapsed > bandai.counter)               /* found it at 0 */
-            cpu_set_irq_at(IRQ_MAPPER, 1, (bandai.time + bandai.counter + 1) * 3);
+            cpu_set_irq_at(IRQ_MAPPER, 1, cycle_dots(bandai.time + bandai.counter + 1));
         bandai.counter = (uint16_t)(bandai.counter - elapsed);
     }
     bandai.time = now;

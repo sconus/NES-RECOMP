@@ -15,12 +15,11 @@
 #include "palette.h"
 #include "ppu.h"
 #include "record.h"
+#include "region.h"
 
 #define SCALE 4
 #define MOVIE_W (NES_WIDTH * SCALE)
 #define MOVIE_H (NES_HEIGHT * SCALE)
-#define FRAME_NUM 655171            /* a frame lasts 655171 / 39375000 s */
-#define FRAME_DEN 39375000
 #define RATE 48000
 
 static AVAssetWriter *writer;

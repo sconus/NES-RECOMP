@@ -952,6 +952,9 @@ def main():
         cmd = [app, "--build", rom, "--build-dir", bdir] + (["--trace-progress"] if trace else [])
         return run_app(cmd, env)
 
+    def slashes(text):                  # the app writes / in paths, Windows \
+        return text.replace("\\", "/")
+
     def notes_of(bdir, name):           # NAME.CHECKSUM.missed (build.c)
         pat = re.compile(re.escape(name) + r"\.[0-9a-f]{8}\.missed$")
         return sorted(os.path.join(bdir, f) for f in os.listdir(bdir) if pat.match(f))
@@ -1033,7 +1036,7 @@ def main():
         log = open(os.path.join(builds, "nestest.log")).read() if code == 0 else ""
         kept = notes_of(builds, "nestest")
         check("a .missed file beside the ROM: copied to the build folder, and the copy goes to the recompiler",
-              code == 0 and len(kept) == 1 and "--missed " + kept[0] in log
+              code == 0 and len(kept) == 1 and slashes("--missed " + kept[0]) in slashes(log)
               and open(kept[0]).read() == open(nestest + ".missed").read(), "exit %d, %s" % (code, kept))
     fake = os.path.join(OUT, "fakeroot")
     shutil.rmtree(fake, ignore_errors=True)
@@ -1141,7 +1144,7 @@ def main():
     text_log = open(glog).read() if os.path.exists(glog) else ""
     again = re.search(r"(\d+) spot\(s\) ran in the interpreter", text_log)
     check("the next build uses it, and less is interpreted",
-          code == 0 and len(kept) == 1 and "--missed " + kept[0] in blog and first and again
+          code == 0 and len(kept) == 1 and slashes("--missed " + kept[0]) in slashes(blog) and first and again
           and int(again.group(1)) < int(first.group(1)),
           "exit %d, interpreted %s then %s" % (code, first and first.group(1), again and again.group(1)))
     # Notes an earlier version left beside a ROM; two ROMs of one NAME; a

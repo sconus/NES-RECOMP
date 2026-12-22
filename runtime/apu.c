@@ -26,6 +26,7 @@
 #include "mapper.h"
 #include "rt.h"
 #include "state.h"
+#include "region.h"
 
 /* Note lengths, indexed by the top 5 bits of the 4th channel register. */
 static const uint8_t length_table[32] = {
@@ -33,9 +34,10 @@ static const uint8_t length_table[32] = {
     12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30,
 };
 
-/* CPU cycles per noise step, for the 16 period settings (NTSC). */
-static const uint16_t noise_periods[16] = {
-    4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068,
+/* CPU cycles per noise step, for the 16 period settings: NTSC, PAL. */
+static const uint16_t noise_periods[2][16] = {
+    { 4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068 },
+    { 4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708, 944, 1890, 3778 },
 };
 
 /* Pulse wave shapes: 12.5%, 25%, 50%, 75% (negated 25%). */
@@ -50,9 +52,10 @@ static const uint8_t triangle_table[32] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 };
 
-/* CPU cycles per DMC output bit, for the 16 rate settings (NTSC). */
-static const uint16_t dmc_rates[16] = {
-    428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54,
+/* CPU cycles per DMC output bit, for the 16 rate settings: NTSC, PAL. */
+static const uint16_t dmc_rates[2][16] = {
+    { 428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54 },
+    { 398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50 },
 };
 
 struct length {
@@ -117,23 +120,31 @@ static struct {
      4-step: 7457 Q, 14913 Q+H, 22371 Q, 29828 irq, 29829 Q+H+irq,
              29830 irq and restart
      5-step: 7457 Q, 14913 Q+H, 22371 Q, 37281 Q+H, 37282 restart
+   PAL's are later: 8313, 16627, 24939, 33252-33254; and 41565, 41566.
    Q = quarter frame (envelopes, triangle linear counter: later),
    H = half frame (length counters, sweeps). */
 enum { Q = 1, H = 2, IRQ = 4, RESTART = 8 };
-static const struct { uint32_t at; int what; } seq4[] = {
-    { 7457, Q }, { 14913, Q | H }, { 22371, Q }, { 29828, IRQ },
-    { 29829, Q | H | IRQ }, { 29830, IRQ | RESTART },
+struct seq_step { uint32_t at; int what; };
+static const struct seq_step seq4s[2][6] = {
+    { { 7457, Q }, { 14913, Q | H }, { 22371, Q }, { 29828, IRQ },
+      { 29829, Q | H | IRQ }, { 29830, IRQ | RESTART } },
+    { { 8313, Q }, { 16627, Q | H }, { 24939, Q }, { 33252, IRQ },
+      { 33253, Q | H | IRQ }, { 33254, IRQ | RESTART } },
 };
-static const struct { uint32_t at; int what; } seq5[] = {
-    { 7457, Q }, { 14913, Q | H }, { 22371, Q }, { 37281, Q | H },
-    { 37282, RESTART },
+static const struct seq_step seq5s[2][5] = {
+    { { 7457, Q }, { 14913, Q | H }, { 22371, Q }, { 37281, Q | H },
+      { 37282, RESTART } },
+    { { 8313, Q }, { 16627, Q | H }, { 24939, Q }, { 41565, Q | H },
+      { 41566, RESTART } },
 };
+#define seq4 seq4s[pal]
+#define seq5 seq5s[pal]
 
 static uint64_t clock_now;          /* the APU's own time while catching up */
 static uint8_t last_4017;           /* rewritten by the reset button */
 
 static void update_irq_line(void) {
-    cpu_set_irq_at(IRQ_APU, apu.frame_irq || apu.dmc_irq, clock_now * 3);
+    cpu_set_irq_at(IRQ_APU, apu.frame_irq || apu.dmc_irq, cycle_dots(clock_now));
 }
 
 static void envelope_clock(struct envelope *e) {
@@ -332,11 +343,11 @@ static void dmc_tick(void) {
 
    Each CPU cycle the channel timers step, the five outputs are mixed,
    and the mix is added to a running sum. Every 1789773 / 48000 (about
-   37.3) cycles the average of that sum becomes one 48 kHz sample: a box
+   37.3; PAL 34.6) cycles the average of that sum becomes one 48 kHz sample: a box
    filter that keeps the decimation from aliasing too badly. The result
    then goes through the same gentle filters as the console's output
    stage: two high-passes (90 Hz, 440 Hz) and a low-pass (14 kHz). */
-#define CPU_HZ 1789773.0
+#define CPU_HZ (pal ? 1662607.0 : 1789773.0)
 #define SAMPLE_RATE 48000
 #define SAMPLE_BUFFER 16384
 
@@ -556,7 +567,7 @@ void apu_write(uint16_t addr, uint8_t val) {
         break;
     case 0x400E:
         apu.noise.mode = val >> 7;
-        apu.noise.period = noise_periods[val & 15];
+        apu.noise.period = noise_periods[pal][val & 15];
         break;
     case 0x4011:
         apu.dmc_level = val & 0x7F;
@@ -581,7 +592,7 @@ void apu_write(uint16_t addr, uint8_t val) {
     case 0x4010:
         apu.dmc_irq_enabled = (val >> 7) & 1;
         apu.dmc_loop = (val >> 6) & 1;
-        apu.dmc_rate = dmc_rates[val & 15];
+        apu.dmc_rate = dmc_rates[pal][val & 15];
         dmc_update_due();
         if (!apu.dmc_irq_enabled) { apu.dmc_irq = 0; update_irq_line(); }
         break;
@@ -676,7 +687,7 @@ void apu_dma_point(uint16_t read_addr) {
         cpu_late_stall(stall);
     dmc_dma_requested = 0;
     dmc_dma_due = UINT64_MAX;       /* no DMA inside the extra reads below */
-    if (repeat) {
+    if (repeat && !pal) {   /* PAL's CPU doesn't: its DMA waits for an opcode fetch */
         /* The halted CPU keeps reading its address, until the fetch. A
            controller only shifts once for back-to-back reads; $2007 sees
            each one. */
@@ -779,8 +790,8 @@ uint8_t apu_read_status(void) {
 
 void apu_reset(void) {
     apu.noise.shift = 1;
-    apu.noise.period = noise_periods[0];
-    apu.dmc_rate = dmc_rates[0];
+    apu.noise.period = noise_periods[pal][0];
+    apu.dmc_rate = dmc_rates[pal][0];
     apu.dmc_next_bit = apu.dmc_rate;
     apu.dmc_start_len = 1;
     apu.now = 0;

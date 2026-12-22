@@ -13,14 +13,15 @@
 #include "mapper.h"
 #include "event.h"
 #include "rt.h"
+#include "region.h"
 
 struct ppu ppu = { .overflow_line = -1 };
 void (*ppu_frame_done)(const uint16_t *framebuffer);
 
 #define DOTS_PER_LINE 341
-#define LINES_PER_FRAME 262
+#define LINES_PER_FRAME (pal ? 312 : 262)
 #define VBLANK_LINE 241
-#define PRERENDER_LINE 261
+#define PRERENDER_LINE (LINES_PER_FRAME - 1)
 
 #define STATUS_VBLANK   0x80
 #define STATUS_SPRITE0  0x40
@@ -85,7 +86,12 @@ void ppu_mem_write(uint16_t addr, uint8_t val) {
 
 static int rendering_enabled(void) { return (ppu.mask & 0x18) != 0; }
 /* $2001 bits 5-7 (emphasise red, green, blue), placed above the colour. */
-static uint16_t emphasis_bits(void) { return (uint16_t)(ppu.mask & 0xE0) << 1; }
+/* PAL's PPU has the red and green emphasis bits the other way round. */
+static uint16_t emphasis_bits(void) {
+    unsigned m = ppu.mask & 0xE0;
+    if (pal) m = (m & 0x80) | (m & 0x40) >> 1 | (m & 0x20) << 1;
+    return (uint16_t)(m << 1);
+}
 
 /* Move v one tile right, wrapping into the next nametable across. */
 static void increment_x(void) {
@@ -413,8 +419,8 @@ static void step_dot(void) {
             if (dot == 256) increment_y();
             else if (dot == 257) copy_horizontal();
             else if (dot >= 280 && dot <= 304) copy_vertical();
-            /* Odd frames with rendering on skip the last dot. */
-            if (dot == 339 && ppu.odd_frame) dot = 340;
+            /* Odd frames with rendering on skip the last dot (not PAL's). */
+            if (dot == 339 && ppu.odd_frame && !pal) dot = 340;
         }
     }
 
@@ -436,7 +442,7 @@ void ppu_soft_reset(void) {
 }
 
 void ppu_catch_up(void) {
-    uint64_t target = cycles * 3;
+    uint64_t target = cycle_dots(cycles);
     while (ppu.dots < target) step_dot();
 }
 
@@ -449,7 +455,7 @@ void ppu_schedule(void) {
     long d = pos <= vbl ? vbl - pos
                         : (long)LINES_PER_FRAME * DOTS_PER_LINE - pos - 1 + vbl;
     uint64_t dots_needed = ppu.dots + (uint64_t)d + 1;
-    schedule_event((dots_needed + 2) / 3);
+    schedule_event(dots_cycle(dots_needed));
 
     /* MMC5 with its IRQ on: wake the CPU at dot 4 of the next line that
        may be detected (lines 0-240). */
@@ -462,7 +468,7 @@ void ppu_schedule(void) {
             if (l <= NES_HEIGHT && dot_at >= pos) at = dot_at;
         }
         dots_needed = ppu.dots + (uint64_t)(at - pos) + 1;
-        schedule_event((dots_needed + 2) / 3);
+        schedule_event(dots_cycle(dots_needed));
     }
 
     /* A mapper with its scanline IRQ on wants the CPU woken at the next
@@ -486,7 +492,7 @@ void ppu_schedule(void) {
             best = next >= pos ? next : next + LINES_PER_FRAME * DOTS_PER_LINE;
         }
         dots_needed = ppu.dots + (uint64_t)(best - pos) + 1;
-        schedule_event((dots_needed + 2) / 3);
+        schedule_event(dots_cycle(dots_needed));
     }
 }
 
@@ -495,8 +501,8 @@ void ppu_schedule(void) {
    --------------------------------------------------------------------- */
 
 /* $2007 reads at most this many dots apart count as back to back (one
-   CPU cycle is 3 dots). */
-#define READ_2007_REPEAT_DOTS 3
+   CPU cycle is 3 dots; PAL's 3 or 4). */
+#define READ_2007_REPEAT_DOTS (pal ? 4u : 3u)
 
 static void advance_v(void) {
     ppu.v = (ppu.v + ((ppu.ctrl & 0x04) ? 32 : 1)) & 0x7FFF;
@@ -582,7 +588,7 @@ uint8_t ppu_reg_read(uint16_t addr) {
 #define NMI_CANCEL_WINDOW 3
 
 void ppu_reg_write(uint16_t addr, uint8_t val) {
-    uint64_t target = cycles * 3 + WRITE_SKEW;
+    uint64_t target = cycle_dots(cycles) + WRITE_SKEW;
     while (ppu.dots < target) step_dot();
     bus_set(val, 0xFF);
     switch (addr & 7) {

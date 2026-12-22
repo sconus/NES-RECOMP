@@ -23,7 +23,8 @@ struct ppu {
     uint8_t io_bus;                 /* last value on the PPU's data lines */
     uint64_t bus_refreshed[8];      /* dot each io_bus bit was last refreshed */
 
-    /* Timing. A frame is 262 scanlines of 341 dots; 3 dots per CPU cycle.
+    /* Timing. A frame is 262 scanlines of 341 dots; 3 dots per CPU cycle
+       (PAL: 312 lines and 3.2 dots, region.h).
        Lines 0-239 are visible, 241 starts vblank, 261 is the pre-render
        line. `dots` counts every dot since power-on. */
     int scanline, dot;
