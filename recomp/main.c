@@ -64,7 +64,9 @@ static void help(void) {
            "  --missed MISSED    file of addresses a previous run had to interpret;\n"
            "                     they become entry points for native translation\n"
            "  --listing FILE     also write each instruction's 6502 text and the lines\n"
-           "                     of the C it became (the C itself is the same)\n", prog);
+           "                     of the C it became (the C itself is the same)\n"
+           "  --part-size N      instructions in each C function (default %d); the\n"
+           "                     program runs the same\n", prog, PART_SIZE);
     exit(0);
 }
 
@@ -169,6 +171,7 @@ int main(int argc, char **argv) {
     const char *rom_path = NULL, *out = NULL, *listing = NULL;
     const char *entries[256], *missed[256];
     int n_entries = 0, n_missed = 0, dump = 0;
+    long part_size = PART_SIZE;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         char msg[300];
@@ -179,9 +182,9 @@ int main(int argc, char **argv) {
             size_t n = strcspn(a, "=");
             const char *eq = a[n] == '=' ? a + n + 1 : NULL;
             static const char *names[] = { "--out", "--entry", "--missed", "--dump-rom", "--help",
-                                           "--listing" };
+                                           "--listing", "--part-size" };
             int which = -1;
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < 7; k++)
                 if (n <= strlen(names[k]) && !strncmp(a, names[k], n)) which = k;
             if (which < 0 || ((which == 3 || which == 4) && eq)) {
                 snprintf(msg, sizeof msg, "unrecognized arguments: %s", a);
@@ -196,7 +199,13 @@ int main(int argc, char **argv) {
                 if (n_missed < 256) missed[n_missed++] = v;
             } else if (which == 3) dump = 1;
             else if (which == 5) listing = value(argc, argv, &i, eq, "--listing");
-            else help();
+            else if (which == 6) {
+                const char *v = value(argc, argv, &i, eq, "--part-size");
+                char *end;
+                part_size = strtol(v, &end, 10);
+                if (end == v || *end || part_size < 1 || part_size > 1000000)
+                    usage_error("argument --part-size: must be at least 1");
+            } else help();
             continue;
         }
         if (!strncmp(a, "-o", 2)) { out = value(argc, argv, &i, a[2] ? a + 2 : NULL, "-o/--out"); continue; }
@@ -306,7 +315,7 @@ int main(int argc, char **argv) {
                     r->nsf_init, rom_power_on_bank(r, r->nsf_play), r->nsf_play);
         for (int i = 0; i < n_ent; i++) fprintf(lf, "# entry %02X:%04lX\n", ent_bank[i], ent_addr[i]);
     }
-    generate(f, r, &t, src_name ? src_name + 1 : rom_path, lf);
+    generate(f, r, &t, src_name ? src_name + 1 : rom_path, lf, part_size);
     if (fclose(f)) { fprintf(stderr, "%s: can't write the file\n", out); return 1; }
     if (lf && fclose(lf)) { fprintf(stderr, "%s: can't write the file\n", listing); return 1; }
 

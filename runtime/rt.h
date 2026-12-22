@@ -78,8 +78,9 @@ extern uint64_t insn_count[2];
 /* Interrupts are checked between instructions, as on the real CPU. The
    generated code puts EVENT_CHECK at the top of every translated
    instruction and INTERRUPT_CHECK at dispatch, which the interpreter
-   passes through on every step. Both jump to the "event" block in
-   recomp_run, which calls runtime_event and enters the handler if asked.
+   passes through on every step. Both lead to the "event" block in
+   recomp_run (the translated parts return to it), which calls
+   runtime_event and enters the handler if asked.
    EVENT_CHECK also records the instruction that is about to run. */
 #define EVENT_CHECK(addr) \
     do { \

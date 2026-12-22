@@ -177,9 +177,51 @@ Also fixed: two checks in `tests/check_app.py` that failed on Windows in
 steps 2 and 3. They compared a path written with `/` to one with `\`;
 the app itself was right.
 
-### 5. Slow builds
+### 5. Slow builds (done)
 Split the one large function, or find a compiler setting that avoids the
 slow stage, and measure both. The games must run exactly as before.
+
+Done, by splitting: the program's C is now in functions of 500
+instructions (`run_0`, `run_1`...), and `recomp_run` goes from one to the
+next. A jump into another function returns that instruction's bank and
+address, so the banks are never looked up where they weren't before.
+
+Donkey Kong Classics (12,044 instructions), one compile alone on this Mac:
+
+| | Compile | 3,000 frames, no window |
+|---|---|---|
+| one function, as before | 154 s | 2.77 s |
+| functions of 250 | 4.7 s | 2.70 s |
+| **functions of 500** | **5.2 s** | **2.68 s** |
+| functions of 1,000 | 6.0 s | 2.70 s |
+| one function, `-O0` | 1.5 s | 11.46 s |
+
+- **Settings didn't do it.** Tried on Donkey Kong (30 s before): `-Os`
+  and turning off the slowest stages still took 29 to 41 s; only `-O0`
+  was quick, and it makes the game run 4 times slower. The register
+  coalescer wasn't the only slow stage: common subexpression elimination
+  took longer.
+- **On Windows**, Zig's compiler (run on this Mac) takes 11 s for Donkey
+  Kong Classics in functions of 500. How long it took before wasn't
+  measured, nor was a real PC.
+- `--part-size N` changes the size, for the checks.
+
+The games: the 114 whose compile took a minute or more in the smoke test
+took 12,557 s of compiling then (10 at once) and 678 s now (7 at once);
+the slowest now takes 13 s. Their pictures, and those of 200 random other
+games, are the smoke test's in 311 of 314. The other three (F15 City War
+(Spain), The Flintstones (Europe), Family Circuit '91) changed in steps 1
+and 4: built with the recompiler from before this step they give the same
+pictures as now. The counts stay 1,644 Intro, 13 Loads, 88 Nothing.
+
+Checks: the new `tests/check_parts.py` (`make test-parts`) runs six
+programs as one function and in parts of 1, 3 and 500 instructions: the
+same trace of every instruction. The test ROM suite: 256 of 257, the one
+failure the known test28, and the same again in parts of 3. Both
+recompilers write the same C at 1,030 recompiles. Every file's C changed,
+as expected, so `tests/same_c.txt` is new. Breaks: 11 of 11 caught, after
+`check_parts.py` was made to check what is interpreted against the counts
+from before this step.
 
 ### 6. Famicom Jump II, and the other wrong headers
 Finish mapper 153, then check the roughly 9 files that seem to name the

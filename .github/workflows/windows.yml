@@ -86,6 +86,9 @@ jobs:
       - name: The runtime on Windows - the test ROM suite (tests/suite.txt)
         run: python tests/run_tests.py
 
+      - name: The program in parts runs as in one function (tests/check_parts.py)
+        run: python tests/check_parts.py
+
       - name: Save states, rewind and fast-forward on Windows (tests/check_states.py)
         run: python tests/check_states.py
 

@@ -5,6 +5,8 @@
 #   make test-all           both
 #   make test-menu          the pause menu: its pictures, save, load, reset and
 #                           slots through it (tests/check_menu.py, PLAN-pause.md)
+#   make test-parts         the C in functions of 500 instructions runs as it
+#                           would in one (tests/check_parts.py, PLAN-compat.md)
 #   make test-states        save a state mid-run and load it, for every ROM in
 #                           the suite (tests/check_states.py, PLAN-savestates.md)
 #   make test-titles        the game's title picture, for the app's shelf
@@ -83,7 +85,11 @@ test-ppu: $(RECOMP)
 	python3 tests/run_tests.py
 	python3 tests/check_bandai_save.py
 
-test-all: test test-ppu test-app test-record test-states test-menu test-titles test-keys
+test-all: test test-ppu test-parts test-app test-record test-states test-menu test-titles test-keys
+
+# --- the program in parts (recomp/gen.c, PLAN-compat.md step 5) ---------
+test-parts: $(RECOMP)
+	python3 tests/check_parts.py
 
 # --- save states (runtime/state.c, PLAN-savestates.md) -----------------
 test-states: $(RECOMP)

@@ -5,6 +5,11 @@ results with tests/expected.txt.
     python3 tests/run_tests.py            run everything
     python3 tests/run_tests.py sprite_hit only tests whose ROM path matches
     python3 tests/run_tests.py --update   accept today's results as expected
+    python3 tests/run_tests.py --part-size=3   recompile into C functions of
+                                          3 instructions (not the usual 500),
+                                          so that even small ROMs cross
+                                          between them all the time; the
+                                          results must be the same
 
 Each ROM goes through the recompiler's feedback loop: build, run, and if
 the run added new addresses to <rom>.missed, build and run again (up to
@@ -27,6 +32,7 @@ ROMS = os.path.join(HERE, "roms", "nes-test-roms")
 SUITE = os.path.join(HERE, "suite.txt")
 EXPECTED = os.path.join(HERE, "expected.txt")
 BUILD = os.path.join(ROOT, "build", "tests")
+RECOMP_ARGS = [a for a in sys.argv[1:] if a.startswith("--part-size=")]
 MAX_PASSES = 4
 
 
@@ -323,7 +329,7 @@ def run_one(test, cflags, libs, rt_objs):
         return open(missed).read() if os.path.exists(missed) else ""
 
     for passes in range(1, MAX_PASSES + 1):
-        args = [toolchain.recompiler(), rom, "-o", c_file]
+        args = [toolchain.recompiler(), rom, "-o", c_file] + RECOMP_ARGS
         if os.path.exists(missed):
             args += ["--missed", missed]
         r = sh(args, cwd=ROOT)

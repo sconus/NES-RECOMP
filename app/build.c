@@ -578,7 +578,7 @@ int build_run(struct build *b, const char *rom) {
     if (cf) { fprintf(cf, "%ld\n", b->translated); fclose(cf); }
 
     /* 3: the game's C. */
-    set_stage(b, ST_GAME, file_size(cfile) / 100000.0);
+    set_stage(b, ST_GAME, 0.3 + file_size(cfile) / 300000.0);
     snprintf(gobj, sizeof gobj, "%s/%s.o", build_dir, b->name);
     snprintf(rdir, sizeof rdir, "%s", rt_dir);
     snprintf(inc, sizeof inc, "-I%s", rdir);

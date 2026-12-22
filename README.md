@@ -58,7 +58,10 @@ the test suite and the app use the C one, so they don't need Python;
 2. **Translate.** Each 6502 instruction becomes a few lines of C. Jumps and
    branches become `goto`s, so the CPU never "decodes" anything at runtime.
    Reads and writes that can reach the hardware registers (`$2000-$401F`)
-   happen on the same CPU cycle as on the real console.
+   happen on the same CPU cycle as on the real console. The C is written
+   in functions of 500 instructions each, because a C compiler takes far
+   too long over one very large function; a jump from one to another
+   returns the instruction to go on with.
 3. **Fall back.** Some code can't be found ahead of time (jump tables,
    addresses pushed onto the stack and "returned" to, code copied into
    RAM). When the native code lands somewhere untranslated, a small
@@ -86,7 +89,9 @@ mapper). So the same address can hold different code at different times:
 - `recomp.py` has a small table per mapper: which slots switch together,
   which never switch, and what's mapped at power-on. A jump whose
   target bank is certain (same bank, or a slot that never switches)
-  becomes a direct `goto`; anything else goes through `dispatch`.
+  becomes a direct `goto` (or a `return` naming the instruction, when
+  it is in another of the C's functions); anything else goes through
+  `dispatch`.
 - Code can switch out the bank it's running from. A store that could
   reach the mapper checks a "bank changed" flag afterwards and carries on
   through `dispatch` if it's set.
@@ -1003,6 +1008,7 @@ and the newer NSF2 and NSFe formats.
     make test       # CPU: nestest, cycle-exact
     make test-ppu   # everything in tests/suite.txt (needs the ROM clone)
     make test-record  # recording movies (tests/check_record.py)
+    make test-parts   # the C in functions of 500 instructions runs as in one (tests/check_parts.py)
     make test-states  # save states, rewind, fast-forward (tests/check_states.py)
     make test-menu    # the pause menu (tests/check_menu.py)
     make test-titles  # the game's title screen, for the shelf (tests/check_titles.py)

@@ -33,7 +33,7 @@ Step 8, the listing (--listing FILE, the C version only):
      listing has a line for each instruction translated (as many as the
      "translated N instructions" line says); each instruction's lines in
      the .c start with its label and its EVENT_CHECK, and end where the
-     next instruction's label (or the end of recomp_run) begins;
+     next instruction's label (or the end of its C function) begins;
   9. nestest's listing (as `make test` recompiles it) against
      tests/nestest.log, an independent listing of the same program: for
      every address both have, the same bytes and the same 6502 text (up
@@ -477,11 +477,15 @@ def main():
             jobs.append(("missed", path, [path, "--missed", path + ".missed"], "m%d" % i))
     for i, name in enumerate(good):
         jobs.append(("made", name, [os.path.join(gdir, name)], "g%d" % i))
+    for i, path in enumerate(readable):         # small parts: many of them, and jumps between them
+        jobs.append(("parts", path, [path, "--part-size", str(1 + i % 7)], "p%d" % i))
     with ThreadPoolExecutor(8) as ex:
         done = list(ex.map(lambda j: (j[0], j[1]) + same_c(j[2], j[3]), jobs))
     for kind, label in (("alone", "all %d readable files under tests/: the same C and lines"),
                         ("missed", "the %d with a .missed file, recompiled with it: the same"),
-                        ("made", "the %d files made in 2.: the same")):
+                        ("made", "the %d files made in 2.: the same"),
+                        ("parts", "the %d files under tests/ in C functions of 1 to 7 instructions "
+                                  "(--part-size): the same")):
         rows = [d for d in done if d[0] == kind]
         bad = [d for d in rows if d[2]]
         check(label % len(rows), rows and not bad,
