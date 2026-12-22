@@ -4,9 +4,11 @@
 #include <string.h>
 #include "cart.h"
 #include "fds.h"
+#include "header_fixes.h"
 #include "nsf.h"
 
 struct cart cart;
+int cart_corrected_from = -1;
 
 static void fail(const char *path, const char *why) {
     fprintf(stderr, "%s: %s\n", path, why);
@@ -92,6 +94,30 @@ static void read_header(const char *path, const uint8_t *h, long file_size) {
                 path, cart.misc_roms);
 }
 
+/* A file known to carry a wrong header (header_fixes.h): run it as the
+   board it really is. The same as the end of recomp.py's read_header. */
+static void fix_header(const char *path, const uint8_t *h, FILE *f) {
+    if (!header_fix_possible(cart.mapper)) return;
+    size_t left = cart.prg_size + cart.chr_size;
+    uint8_t buf[4096];
+    uint32_t crc = 0;
+    fseek(f, 16 + ((h[6] & 4) ? 512 : 0), SEEK_SET);
+    while (left) {
+        size_t n = fread(buf, 1, left < sizeof buf ? left : sizeof buf, f);
+        if (!n) return;                         /* cut short: cart_load says so */
+        crc = header_fix_crc(crc, buf, n);
+        left -= n;
+    }
+    const struct header_fix *fix = header_fix_find(crc, cart.mapper);
+    if (!fix) return;
+    fprintf(stderr, "%s: the header says mapper %d, but this file is known to be"
+                    " mapper %d: corrected\n", path, cart.mapper, fix->to);
+    cart_corrected_from = cart.mapper;
+    cart.mapper = fix->to;
+    cart.submapper = fix->submapper;
+    if (fix->nvram >= 0) cart.prg_nvram_size = (size_t)fix->nvram;
+}
+
 /* Allocate the $6000 RAM the header declared (at least 8 KB, so the
    $6000 protocol readers and MMC5's first bank always have memory). */
 static void alloc_prg_ram(void) {
@@ -120,9 +146,9 @@ void cart_load(const char *path) {
     if (memcmp(h, "NES\x1a", 4)) fail(path, "not an iNES, NSF or FDS file");
     fseek(f, 0, SEEK_END);
     long file_size = ftell(f);
-    fseek(f, 16, SEEK_SET);
     read_header(path, h, file_size);
-    if (h[6] & 4) fseek(f, 512, SEEK_CUR);      /* skip the trainer */
+    fix_header(path, h, f);
+    fseek(f, 16 + ((h[6] & 4) ? 512 : 0), SEEK_SET);    /* skip a trainer */
 
     cart.prg = malloc(cart.prg_size);
     if (fread(cart.prg, 1, cart.prg_size, f) != cart.prg_size)

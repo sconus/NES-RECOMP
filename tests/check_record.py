@@ -152,7 +152,8 @@ def main():
     r = run("python3", os.path.join(HERE, "make_av_sync_test.py"), rom)
     if r.returncode:
         sys.exit("making the test ROM failed: " + r.stderr)
-    r = run("make", "-s", "game", "ROM=" + rom, cwd=ROOT)
+    # From the project's folder: make can't take a path with a space in it.
+    r = run("make", "-s", "game", "ROM=" + os.path.relpath(rom, ROOT), cwd=ROOT)
     game = os.path.join(ROOT, "build", "av_sync")
     if r.returncode or not os.path.exists(game):
         sys.exit("building it failed: " + r.stdout + r.stderr)

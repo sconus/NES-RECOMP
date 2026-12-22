@@ -106,6 +106,12 @@ tests/nina_switch.nes	pass
 tests/caltron_switch.nes	pass
 tests/ae_switch.nes	pass
 tests/txc_switch.nes	pass
+tests/agci_switch.nes	pass
+tests/wrong_header_144.nes	pass
+tests/n175.nes	pass
+tests/wrong_header_210.nes	pass
+tests/n340.nes	pass
+tests/n340_ines.nes	pass
 other/Streemerz_bundle.nes +a53_streemerz.txt	frame:27b96123
 other/test28.nes	fail: B                 d / C                 e / @      @   @ @ /
 tests/vrc4_21.nes	pass

@@ -213,6 +213,17 @@ result 60 tests/caltron_switch.nes
 result 120 tests/ae_switch.nes
 result 60 tests/txc_switch.nes
 
+# --- PLAN-compat.md step 1: AGCI 50282 (144; tests/make_agci_test.py) and
+# Namco 175/340 (210; make_n175_test.py). The two wrong_header ROMs say
+# mapper 11 and 19 in their headers, and pass only when
+# runtime/header_fixes.h corrects them. n340_ines has no RAM to report in.
+result 60 tests/agci_switch.nes
+result 60 tests/wrong_header_144.nes
+result 60 tests/n175.nes
+result 60 tests/wrong_header_210.nes
+result 60 tests/n340.nes
+text 60 tests/n340_ines.nes
+
 # --- Mapper 28 (Action 53). The Streemerz collection's menu launches its
 # first game, whose title screen must appear (the menu runs a small
 # routine from RAM that switches to the game's banks). test28 (2012)

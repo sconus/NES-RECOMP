@@ -1525,7 +1525,11 @@ int main(int argc, char **argv) {
     apu_schedule();
     /* Save states: the slots (the window's), or the state test's file. */
     if (cart.mapper != MAPPER_NSF) {
-        state_set_game(game_checksum(rom_path));
+        /* A corrected header is part of which game it is: a state saved
+           when it still ran as the wrong board doesn't fit. */
+        uint64_t sum = game_checksum(rom_path);
+        if (cart_corrected_from >= 0) sum ^= (uint64_t)cart.mapper << 48;
+        state_set_game(sum);
         if (state_out || state_in) state_use_file(state_out ? state_out : state_in, "STATE");
         else if (!state_test_on) use_slot(1);
         /* Rewind in the window, and in its test; at most 64 MB of changes. */

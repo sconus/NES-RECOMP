@@ -18,6 +18,7 @@ Mappers: see MAPPERS below.
 """
 import argparse
 import sys
+import zlib
 
 # ---------------------------------------------------------------------------
 # Opcode table: opcode -> (mnemonic, addressing mode, base cycles, page-cross
@@ -326,6 +327,12 @@ MAPPERS = {
     # TXC 22211 / JV001, mapper 172 (1991 Du Ma Racing): only CHR and
     # mirroring switch; 32 KB of PRG that never moves.
     172: dict(name="TXC 172", unit=None),
+    # AGCI 50282 (mapper 144, Death Race): Color Dreams' board, except that
+    # the ROM's bit 0 always wins the bus conflict.
+    144: dict(name="AGCI 50282", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3}),
+    # Namco 175 and 340 (mapper 210): the Namco 163's program banks.
+    210: dict(name="Namco 175/340", unit=1, fixed={3: -1},
+              power_on={0: 0, 1: 1, 2: 2, 3: -1}),
     # An NSF music file (not an iNES mapper; the runtime uses the same
     # number): 32 KB at $8000 that never moves.
     NSF_MAPPER: dict(name="NSF", unit=None),
@@ -395,6 +402,21 @@ def ram_size(shift):
     return 64 << shift if shift else 0
 
 
+def header_fixes():
+    """The files known to carry a wrong header, from runtime/header_fixes.h:
+    {(checksum, the header's mapper): (mapper, submapper, nvram or -1)}."""
+    import os
+    import re
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "runtime", "header_fixes.h")
+    rows = re.findall(r"^    \{ 0x([0-9A-F]{8}), +(\d+), +(\d+), +(\d+), +(-?\d+) \},",
+                      open(path).read(), re.M)
+    if not rows:
+        sys.exit("%s: no rows" % path)
+    return {(int(c, 16), int(old)): (int(new), int(sub), int(nvram))
+            for c, old, new, sub, nvram in rows}
+
+
 def read_header(data):
     """Read an iNES header (16 bytes at the start of `data`), as iNES 1.0
     or NES 2.0 (nesdev wiki "NES 2.0", "INES"). runtime/cart.c reads it
@@ -442,6 +464,12 @@ def read_header(data):
     if f["chr_size"] % 0x400:
         raise ValueError("CHR ROM of %d bytes is not a whole number of 1 KB"
                          " banks" % f["chr_size"])
+    rom = data[head:head + f["prg_size"] + f["chr_size"]]
+    fix = header_fixes().get((zlib.crc32(rom), f["mapper"]))
+    if fix:
+        f["mapper"], f["submapper"] = fix[0], fix[1]
+        if fix[2] >= 0:
+            f["prg_nvram"] = fix[2]
     return f
 
 

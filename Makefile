@@ -123,7 +123,7 @@ run: game
 # the app, which carries it.
 RECOMP_SRC = $(wildcard recomp/*.c)
 RECOMP_HDR = $(wildcard recomp/*.h)
-build/nesrecomp-recomp: $(RECOMP_SRC) $(RECOMP_HDR) runtime/fds_bios.h
+build/nesrecomp-recomp: $(RECOMP_SRC) $(RECOMP_HDR) runtime/fds_bios.h runtime/header_fixes.h
 	@mkdir -p build
 	$(CC) -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -o $@ $(RECOMP_SRC)
 
@@ -190,7 +190,7 @@ WIN_CC = $(ZIG) cc -target x86_64-windows-gnu
 
 # With Windows's UTF-8 setting (app/windows/utf8.rc), so ROM names with
 # accents or other alphabets open (PLAN-windows.md step 6).
-build/windows/nesrecomp-recomp.exe: $(RECOMP_SRC) $(RECOMP_HDR) runtime/fds_bios.h app/windows/utf8.rc app/windows/manifest.xml
+build/windows/nesrecomp-recomp.exe: $(RECOMP_SRC) $(RECOMP_HDR) runtime/fds_bios.h runtime/header_fixes.h app/windows/utf8.rc app/windows/manifest.xml
 	@mkdir -p build/windows
 	$(WIN_CC) -O2 -Wall -Wextra -o $@ $(RECOMP_SRC) app/windows/utf8.rc
 

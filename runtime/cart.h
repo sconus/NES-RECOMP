@@ -40,6 +40,9 @@ struct cart {
 };
 
 extern struct cart cart;
+/* The mapper the header named, when header_fixes.h corrected it; else -1.
+   Not in struct cart, which save states hold whole. */
+extern int cart_corrected_from;
 
 void cart_load(const char *path);
 void cart_print_info(const char *path);

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../runtime/fds_bios.h"     /* the project's FDS BIOS, 8 KB */
+#include "../runtime/header_fixes.h" /* files with a known wrong header */
 
 #define NOT_FIXED 99                 /* a slot that switches (not in "fixed") */
 
@@ -51,7 +52,9 @@ static const struct mapper {
     { 85, "VRC7", 1, { NOT_FIXED, NOT_FIXED, NOT_FIXED, -1 }, { 0, 1, 2, -1 }, -1, -1 },
     { 112, "NTDEC 112", 1, { NOT_FIXED, NOT_FIXED, -2, -1 }, { 0, 1, -2, -1 }, -1, -1 },
     { 119, "TQROM", 1, { NOT_FIXED, NOT_FIXED, NOT_FIXED, -1 }, { 0, 1, -2, -1 }, -1, -1 },
+    { 144, "AGCI 50282", 4, { NOT_FIXED, NOT_FIXED, NOT_FIXED, NOT_FIXED }, { 0, 1, 2, 3 }, -1, -1 },
     { 172, "TXC 172", 0, { 0 }, { 0 }, -1, -1 },
+    { 210, "Namco 175/340", 1, { NOT_FIXED, NOT_FIXED, NOT_FIXED, -1 }, { 0, 1, 2, -1 }, -1, -1 },
     { 228, "Active Enterprises", 2, { NOT_FIXED, NOT_FIXED, NOT_FIXED, NOT_FIXED }, { 0, 1, 2, 3 },
       -1, -1 },
     { NSF_MAPPER, "NSF", 0, { 0 }, { 0 }, -1, -1 },
@@ -157,6 +160,15 @@ static int read_header(const uint8_t *data, size_t len, struct header *f, char *
         snprintf(why, n, "CHR ROM of %lld bytes is not a whole number of 1 KB banks",
                  (long long)f->chr_size);
         return 1;
+    }
+    if (header_fix_possible(f->mapper)) {
+        const struct header_fix *fix = header_fix_find(
+            header_fix_crc(0, data + head, (size_t)(f->prg_size + f->chr_size)), f->mapper);
+        if (fix) {
+            f->mapper = fix->to;
+            f->submapper = fix->submapper;
+            if (fix->nvram >= 0) f->prg_nvram = fix->nvram;
+        }
     }
     return 0;
 }

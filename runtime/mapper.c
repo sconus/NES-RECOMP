@@ -115,6 +115,14 @@ static void color_dreams_write(uint16_t addr, uint8_t val) {
     set_chr_8k(val >> 4);
 }
 
+/* ---- 144: AGCI 50282 (Death Race). nesdev wiki, "INES Mapper 144". The
+   Color Dreams board with a resistor on CPU D0, so the ROM's bit 0 always
+   wins the bus conflict: the register gets ROM byte AND (value OR 1). */
+
+static void agci_write(uint16_t addr, uint8_t val) {
+    color_dreams_write(addr, bus_conflict(addr, val | 1));
+}
+
 /* ---- 66: GxROM. One register: xxPP xxCC, a 32 KB PRG bank in bits 4-5
    and an 8 KB CHR bank in bits 0-1, with bus conflicts. ------------- */
 
@@ -1519,6 +1527,43 @@ static void n163_reset(void) {
     read_low = n163_read_low;
 }
 
+/* ---- 210: Namco 175 and 340. nesdev wiki, "INES Mapper 210". The Namco
+   163's PRG and CHR banks without its IRQ, sound and ROM nametables:
+     $8000-$BFFF  the eight 1 KB CHR banks, one register each $800
+     $C000-$C7FF  175 only: bit 0 lets the RAM at $6000 answer
+     $E000/$E800/$F000  the 8 KB PRG banks (bits 0-5) at $8000, $A000,
+                  $C000; $E000-$FFFF is the last bank
+     $E000        340 only: bits 6-7 mirroring (one-screen low, vertical,
+                  one-screen high, horizontal)
+   The 175's mirroring is the header's, and it may have RAM; the 340 has
+   none. Submapper 1 is the 175, 2 the 340; with 0, as the wiki says, a
+   175 if the header has a battery (iNES 1.0) or RAM (NES 2.0), else a
+   340. Chosen here: a 340 keeps RAM an NES 2.0 header declares, and the
+   175's RAM answers until $C000 is first written. */
+
+static int n340;
+
+static void n175_write(uint16_t addr, uint8_t val) {
+    int r = (addr >> 11) & 15;                  /* $8000 0 ... $F800 15 */
+    if (r < 8) {
+        set_chr_1k(r, val);
+    } else if (r == 8) {
+        if (!n340) mapper.prg_ram_disabled = !(val & 1);
+    } else if (r >= 12 && r < 15) {
+        set_prg_8k(r - 12, val & 0x3F);
+        static const enum mirroring mir[4] = {
+            MIRROR_SINGLE_LOW, MIRROR_VERTICAL, MIRROR_SINGLE_HIGH, MIRROR_HORIZONTAL };
+        if (r == 12 && n340) cart.mirroring = mir[val >> 6];
+    }
+}
+
+static void n175_reset(void) {
+    int ram = cart.nes2 ? cart.prg_ram_size + cart.prg_nvram_size > 0 : cart.battery;
+    n340 = cart.submapper == 2 || (cart.submapper != 1 && !ram);
+    if (n340 && !cart.nes2) mapper.ram6000_size = 0;
+    set_prg_8k(0, 0); set_prg_8k(1, 1); set_prg_8k(2, 2); set_prg_8k(3, -1);
+}
+
 /* ---- 85: Konami VRC7 (nesdev wiki "VRC7", "VRC7 audio"). VRC7a (Lagrange
    Point) decodes A4 for its second registers, VRC7b (Tiny Toon Adventures
    2) A3; both are decoded at once.
@@ -2329,6 +2374,7 @@ static void check_submapper(void) {
         }
         known = s == 2; break;                              /* BNROM */
     case 85: known = s == 1 || s == 2; break;               /* wiring */
+    case 210: known = s == 1 || s == 2; break;              /* 175, 340 */
     case 71: known = s == 1; break;                         /* BF9097 */
     case 16: known = s == 4 || s == 5; break;               /* FCG, LZ93D50 */
     default: known = 0;
@@ -2398,6 +2444,14 @@ void mapper_init(void) {
         write_reg = vrc_write; vrc_reset();
         break;
     case 19: mapper.name = "Namco 163"; write_reg = n163_write; n163_reset(); break;
+    case 144:
+        mapper.name = "AGCI 50282"; write_reg = agci_write;
+        set_prg_32k(0);
+        break;
+    case 210:
+        write_reg = n175_write; n175_reset();
+        mapper.name = n340 ? "Namco 340" : "Namco 175";
+        break;
     case 85: mapper.name = "VRC7"; write_reg = vrc7_write; vrc7_reset(); break;
     case 69: mapper.name = "FME-7"; write_reg = fme_write; fme_reset(); break;
     case 24: case 26:
@@ -2488,7 +2542,7 @@ void mapper_write(uint16_t addr, uint8_t val) {
    board's are saved whatever the cartridge, as they are small, except
    the two big RAMs, saved only on their own board. Not saved, as they
    never change after mapper_init: bus conflicts, Camerica's mirroring
-   wiring, the Namco 163's gain, the 5B's DAC table, the low-address
+   wiring, Namco 175 or 340, the Namco 163's gain, the 5B's DAC table, the low-address
    hooks. NSFs get no save states. */
 #define BOARD(var) state_part(s, "mapper." #var, &var, sizeof var)
 /* struct mapper's banks are pointers into the console's memory; its

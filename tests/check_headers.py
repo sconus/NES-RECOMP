@@ -5,7 +5,7 @@ same way, and the way the nesdev wiki describes ("NES 2.0", "INES").
     python3 tests/check_headers.py build/nestest      (part of make test)
 
 Each case is a header with some fields set, and the file around it (how
-many bytes follow the header). The script writes it to a temporary .nes,
+many bytes follow the header, or the bytes themselves). The script writes it to a temporary .nes,
 reads it with recomp.py's read_header and with the runtime's --info, and
 compares both with the values written below by hand. Any runtime built
 by this project will do: --info reads the file and stops.
@@ -33,6 +33,15 @@ def header(**b):
             h[int(k[1:])] = v
     return bytes(h)
 
+
+def rom_of(name):
+    """What follows the header in one of the project's own ROMs."""
+    with open(os.path.join(HERE, name), "rb") as f:
+        return f.read()[16:]
+
+
+# The two ROMs of the project's that runtime/header_fixes.h lists.
+W144, W210 = rom_of("wrong_header_144.nes"), rom_of("wrong_header_210.nes")
 
 # (name, header, bytes after the header, expected fields or "refused")
 CASES = [
@@ -93,6 +102,28 @@ CASES = [
      dict(nes2=1, console=2, console_ext=0)),
     ("NES 2.0 Vs. System", header(b4=1, b5=1, b7=0x09, b13=0x23), 24 * K,
      dict(nes2=1, console=1, console_ext=0x23)),
+    # Files known to carry a wrong header (runtime/header_fixes.h).
+    ("known wrong header: mapper 11 is 144",
+     header(b4=8, b5=16, b6=0xB0), W144,
+     dict(mapper=144, submapper=0, prg_ram=8 * K, prg_nvram=0)),
+    ("known wrong header: 19 is 210, submapper 1, 2 KB",
+     header(b4=8, b5=32, b6=0x33, b7=0x10), W210,
+     dict(mapper=210, submapper=1, battery=1, prg_ram=0, prg_nvram=2 * K)),
+    ("...found past a trainer, with junk after the ROM",
+     header(b4=8, b5=16, b6=0xB4), bytes(512) + W144 + b"junk",
+     dict(mapper=144)),
+    ("...in an NES 2.0 header",
+     header(b4=8, b5=32, b6=0x33, b7=0x18, b8=0x30, b10=0x70), W210,
+     dict(nes2=1, mapper=210, submapper=1, prg_nvram=2 * K)),
+    ("the same ROM, its header right: left alone",
+     header(b4=8, b5=32, b6=0x23, b7=0xD8, b8=0x20, b10=0x70), W210,
+     dict(nes2=1, mapper=210, submapper=2, prg_nvram=8 * K)),
+    ("the same ROM, its header naming another mapper: left alone",
+     header(b4=8, b5=16, b6=0x40), W144, dict(mapper=4)),
+    ("...or the mapper of another row: left alone",
+     header(b4=8, b5=16, b6=0x30, b7=0x10), W144, dict(mapper=19)),
+    ("one ROM byte different: left alone",
+     header(b4=8, b5=16, b6=0xB0), W144[:-1] + b"\x01", dict(mapper=11)),
 ]
 
 TIMING = ["NTSC", "PAL", "multi-region", "Dendy"]
@@ -147,7 +178,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "header.nes")
         for name, h, after, want in CASES:
-            data = h + bytes(after)
+            data = h + bytes(after)          # that many zeros, or the bytes
             with open(path, "wb") as f:
                 f.write(data)
             got = {"recomp.py": recomp_fields(data),

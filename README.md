@@ -101,7 +101,8 @@ the IRQ counter and the 24C02 EEPROM, kept in `<rom>.sav`), 19 Namco 163
 69 Sunsoft FME-7 (with the 5B's sound), 71 Camerica/Codemasters
 (BF9093, BF9097), 79 AVE NINA-03/06, 85 Konami VRC7 (with its FM sound,
 partly approximate), 112 NTDEC/Asder, 119 TQROM (MMC3 with CHR RAM
-beside its CHR ROM), 172 TXC 22211, 228 Active Enterprises.
+beside its CHR ROM), 144 AGCI 50282, 172 TXC 22211, 210 Namco 175 and
+340, 228 Active Enterprises.
 `python3 tests/romlist.py <folder>` shows which mapper a ROM uses.
 
 ### The rest of the console (`runtime/`)
@@ -786,10 +787,18 @@ iNES 1.0, as the wiki says. iNES 1.0 files behave as they always have.
   - Camerica's BF9097 (71: 1), with its one-screen mirroring from the
     start;
   - Bandai's FCG-1/2 or LZ93D50 alone (16: 4, 5), where with none both
-    register ranges are decoded.
+    register ranges are decoded;
+  - the Namco 175 or 340 (210: 1, 2); with none, a 175 if the header has
+    a battery (NES 2.0: any PRG RAM), else a 340.
 
   NINA-001 (34: 1) is refused. Other submappers run as submapper 0,
   with a warning.
+- **Known wrong headers:** some files name the wrong mapper, and nothing
+  in them says so. `runtime/header_fixes.h` lists the ones known, by the
+  checksum of their ROM, with the right mapper; both recompilers and the
+  runtime read it. A file is corrected only when its checksum is listed
+  and its header names the mapper listed as wrong, so a correct header
+  is never changed. The runtime says when it corrects one.
 - **The controller** (byte 15): with no controller option, the runtime
   plugs in what the header names:
   - the Four Score (`$02`) or Famicom four players (`$03`);
@@ -1144,6 +1153,10 @@ own. Each `tests/make_*.py` writes a small ROM into `tests/`:
   `check_bandai_save.py` for the EEPROM kept across restarts, and
   `make_sunsoft4_test.py` (68, with a picture drawn only from ROM name
   tables).
+- The boards of `PLAN-compat.md`, the same way: `make_agci_test.py`
+  (144) and `make_n175_test.py` (210: the 175 and the 340). Each also
+  writes a ROM with a wrong header, for `runtime/header_fixes.h` to
+  correct.
 - `make_ram_test.py`: NES 2.0 RAM sizes: no PRG RAM, 2 KB repeated,
   no CHR at all, MMC1 with 32 and 16 KB of banked PRG RAM, and 16 KB of
   CHR RAM. They report on screen (`text`), since a RAM test can't count
@@ -1218,6 +1231,7 @@ or display-only `read_joy3` tests are left out of the suite, and so is
 - [x] Mappers 0, 1, 2, 3, 4, 7, 34, with banked recompilation
 - [x] Mappers 5, 9, 10, 11, 21, 22, 23, 25, 28, 66
 - [x] Mappers 16, 41, 68, 71, 79, 112, 119, 172, 228
+- [x] Mappers 144, 210, and known wrong headers corrected
 - [x] IRQs (MMC3 scanline counter) and battery saves
 - [x] APU: sound through the speakers or a WAV file, frame and DMC IRQs
 - [x] The reset button
@@ -1254,14 +1268,15 @@ or display-only `read_joy3` tests are left out of the suite, and so is
 `PLAN-render.md`, `PLAN-mappers2.md`, `PLAN-expansion.md`,
 `PLAN-input.md`, `PLAN-nsf.md`, `PLAN-paddle.md`, `PLAN-zapper.md`,
 `PLAN-nes2.md`, `PLAN-split.md`, `PLAN-fds.md`, `PLAN-gui.md`,
-`PLAN-standalone.md`, `PLAN-mappers3.md`, `PLAN-library.md` and `PLAN-keys.md` have the
-step-by-step notes for each stage (graphics, mappers, sound, per-cycle
-timing, rendering, more mappers, expansion sound, controllers, NSF
-music, the paddle, the Zapper and four players, NES 2.0 headers, MMC5's
-split, the Famicom Disk System, the app, the standalone app, the
-mappers of v2, the library, the ALL KEYS page), including how each timing value was tuned, what
-was tried for what still fails, and where the documentation left a
-choice to make.
+`PLAN-standalone.md`, `PLAN-mappers3.md`, `PLAN-library.md`,
+`PLAN-keys.md` and `PLAN-compat.md` have the step-by-step notes for each
+stage (graphics, mappers, sound, per-cycle timing, rendering, more
+mappers, expansion sound, controllers, NSF music, the paddle, the Zapper
+and four players, NES 2.0 headers, MMC5's split, the Famicom Disk
+System, the app, the standalone app, the mappers of v2, the library, the
+ALL KEYS page, the compatibility fixes), including how each timing value
+was tuned, what was tried for what still fails, and where the
+documentation left a choice to make.
 
 ## License
 
