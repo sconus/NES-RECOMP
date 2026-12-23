@@ -308,6 +308,24 @@ MAPPERS = {
     # fixed.
     33: dict(name="Taito TC0190", unit=1, fixed={2: -2, 3: -1},
              power_on={0: 0, 1: 1, 2: -2, 3: -1}),
+    # Taito TC0690 (mapper 48): the same banks, with an IRQ.
+    48: dict(name="Taito TC0690", unit=1, fixed={2: -2, 3: -1},
+             power_on={0: 0, 1: 1, 2: -2, 3: -1}),
+    # Bandai LZ93D50 with 512 KB (mapper 153, Famicom Jump II): 16 KB at
+    # $8000 switches inside a 256 KB half, $C000 is the half's last 16 KB,
+    # and the half switches too, so nothing is fixed. Starts in the first.
+    153: dict(name="Bandai LZ93D50 (153)", unit=2, fixed={},
+              power_on={0: 0, 1: 1, 2: 30, 3: 31}),
+    # Sachen 3018 (mapper 147) and 8259 (138, 139, 141): 32 KB switched by
+    # registers in $4100-$7FFF.
+    138: dict(name="Sachen 8259B", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
+              low_regs=(0x4100, 0x7FFF)),
+    139: dict(name="Sachen 8259C", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
+              low_regs=(0x4100, 0x7FFF)),
+    141: dict(name="Sachen 8259A", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
+              low_regs=(0x4100, 0x7FFF)),
+    147: dict(name="Sachen 3018", unit=4, fixed={}, power_on={0: 0, 1: 1, 2: 2, 3: 3},
+              low_regs=(0x4100, 0x7FFF)),
     # Jaleco/Konami/Taito J87 (mapper 87): only CHR switches.
     87: dict(name="J87", unit=None),
     # AVE NINA-03/06: 32 KB switched by a register at $4100-$5FFF (where
@@ -422,12 +440,13 @@ def ram_size(shift):
 
 def header_fixes():
     """The files known to carry a wrong header, from runtime/header_fixes.h:
-    {(checksum, the header's mapper): (mapper, submapper, nvram or -1)}."""
+    {(checksum, the header's mapper): (mapper, submapper, nvram or -1)}.
+    (The last column, mirroring, is only the runtime's business.)"""
     import os
     import re
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "runtime", "header_fixes.h")
-    rows = re.findall(r"^    \{ 0x([0-9A-F]{8}), +(\d+), +(\d+), +(\d+), +(-?\d+) \},",
+    rows = re.findall(r"^    \{ 0x([0-9A-F]{8}), +(\d+), +(\d+), +(\d+), +(-?\d+), +-?\d+ \},",
                       open(path).read(), re.M)
     if not rows:
         sys.exit("%s: no rows" % path)

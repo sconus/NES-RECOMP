@@ -238,6 +238,19 @@ result 60 tests/quattro.nes
 result 60 tests/quattro_aladdin.nes
 result 60 tests/wrong_header_232.nes
 
+# --- PLAN-compat.md step 6 (tests/make_boards_test.py): Taito TC0690 (48),
+# Famicom Jump II's board (153), Sachen 3018 (147) and 8259 A/B/C (141, 138,
+# 139), a Datach's CHR RAM (16), and a header with both the board and the
+# mirroring wrong.
+result 60 tests/tc0690.nes
+result 60 tests/jump2.nes
+result 60 tests/sachen3018.nes
+result 60 tests/sachen8259a.nes
+result 60 tests/sachen8259b.nes
+result 60 tests/sachen8259c.nes
+result 60 tests/datach.nes
+result 60 tests/wrong_header_7.nes
+
 # --- Mapper 28 (Action 53). The Streemerz collection's menu launches its
 # first game, whose title screen must appear (the menu runs a small
 # routine from RAM that switches to the game's banks). test28 (2012)

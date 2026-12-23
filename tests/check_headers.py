@@ -40,9 +40,9 @@ def rom_of(name):
         return f.read()[16:]
 
 
-# The two ROMs of the project's that runtime/header_fixes.h lists.
+# The ROMs of the project's that runtime/header_fixes.h lists.
 W144, W210 = rom_of("wrong_header_144.nes"), rom_of("wrong_header_210.nes")
-W232 = rom_of("wrong_header_232.nes")
+W232, W7 = rom_of("wrong_header_232.nes"), rom_of("wrong_header_7.nes")
 
 # (name, header, bytes after the header, expected fields or "refused")
 CASES = [
@@ -123,6 +123,12 @@ CASES = [
      header(b4=8, b5=16, b6=0x40), W144, dict(mapper=4)),
     ("known wrong header: 232 is an Aladdin, submapper 1",
      header(b4=16, b6=0x80, b7=0xE0), W232, dict(mapper=232, submapper=1)),
+    ("known wrong header: 7 is 11, and its mirroring",
+     header(b4=4, b5=8, b6=0x70), W7, dict(mapper=11, mirroring="vertical")),
+    ("...its header right but for the mirroring: left alone",
+     header(b4=4, b5=8, b6=0xB0), W7, dict(mapper=11, mirroring="horizontal")),
+    ("a row that says nothing of mirroring keeps the header's",
+     header(b4=8, b5=16, b6=0xB0), W144, dict(mapper=144, mirroring="horizontal")),
     ("...or the mapper of another row: left alone",
      header(b4=8, b5=16, b6=0x30, b7=0x10), W144, dict(mapper=19)),
     ("one ROM byte different: left alone",
@@ -187,7 +193,8 @@ def runtime_fields(exe, path):
     if not (m1 and m2 and m3 and m4):
         sys.exit("can't read --info:\n" + r.stdout)
     s = [size(t) for t in m3.groups()]
-    return dict(mapper=int(m1.group(1)), battery=int(bool(m1.group(2))),
+    mirroring = re.search(r"([\w-]+) mirroring", lines[1]).group(1)
+    return dict(mapper=int(m1.group(1)), mirroring=mirroring, battery=int(bool(m1.group(2))),
                 nes2=int(m2.group(1) == "NES 2.0"), submapper=int(m2.group(2)),
                 prg_size=s[0], chr_size=s[1], prg_ram=s[2], prg_nvram=s[3],
                 chr_ram=s[4], chr_nvram=s[5],
@@ -248,12 +255,14 @@ def main():
                                                    else "read it"))
                     continue
                 for k, v in want.items():
+                    if k == "mirroring" and who == "recomp.py":
+                        continue             # the recompiler doesn't read it
                     if g[k] != v:
                         bad.append("%s: %s = %s, expected %s" % (who, k, g[k], v))
             if want != "refused" and "refused" not in got.values():
                 a, b = got["recomp.py"], got["runtime"]
                 bad += ["recomp.py and runtime differ: %s %s / %s" % (k, a[k], b[k])
-                        for k in b if a[k] != b[k]]
+                        for k in b if k != "mirroring" and a[k] != b[k]]
             print("%s  %s" % ("ok  " if not bad else "FAIL", name))
             for line in bad:
                 print("        " + line)

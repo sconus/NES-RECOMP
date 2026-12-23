@@ -102,13 +102,14 @@ scanline IRQ), 5 MMC5 (with its sound and vertical split), 7 AxROM,
 the IRQ counter and the 24C02 EEPROM, kept in `<rom>.sav`), 19 Namco 163
 (with its sound), 21/22/23/25 Konami VRC2 and VRC4 (with VRC4's IRQ),
 24/26 Konami VRC6 (with its sound), 28 Action 53, 33 Taito TC0190,
-34 BNROM, 41 Caltron 6-in-1, 66 GxROM, 68 Sunsoft-4 (with name tables from CHR ROM),
+34 BNROM, 41 Caltron 6-in-1, 48 Taito TC0690 (33 with an IRQ), 66 GxROM, 68 Sunsoft-4 (with name tables from CHR ROM),
 69 Sunsoft FME-7 (with the 5B's sound), 71 Camerica/Codemasters
 (BF9093, BF9097), 79 AVE NINA-03/06, 85 Konami VRC7 (with its FM sound,
 partly approximate), 87 J87 (Jaleco, Konami, Taito), 112 NTDEC/Asder,
 113 HES NTD-8, 118 TxSROM (MMC3 with its name tables picked by the CHR
 banks), 119 TQROM (MMC3 with CHR RAM
-beside its CHR ROM), 144 AGCI 50282, 172 TXC 22211, 210 Namco 175 and
+beside its CHR ROM), 138/139/141 Sachen 8259 B/C/A, 144 AGCI 50282,
+147 Sachen 3018, 153 Bandai LZ93D50 with 512 KB (Famicom Jump II), 172 TXC 22211, 210 Namco 175 and
 340, 228 Active Enterprises, 232 Camerica/Codemasters Quattro.
 `python3 tests/romlist.py <folder>` shows which mapper a ROM uses.
 
@@ -817,7 +818,8 @@ iNES 1.0, as the wiki says. iNES 1.0 files behave as they always have.
   with a warning.
 - **Known wrong headers:** some files name the wrong mapper, and nothing
   in them says so. `runtime/header_fixes.h` lists the ones known, by the
-  checksum of their ROM, with the right mapper; both recompilers and the
+  checksum of their ROM, with the right mapper (and mirroring, when that is
+  wrong too); both recompilers and the
   runtime read it. A file is corrected only when its checksum is listed
   and its header names the mapper listed as wrong, so a correct header
   is never changed. The runtime says when it corrects one.
@@ -1183,6 +1185,8 @@ own. Each `tests/make_*.py` writes a small ROM into `tests/`:
   correct. `make_compat_test.py` writes those of 33, 87, 113, 118 and
   232 (plain, Aladdin, and an Aladdin under an old header), and
   `oam_addr.nes`: drawing sets the PPU's sprite address to 0.
+  `make_boards_test.py` writes those of 48, 153, 147, 138, 139 and 141, a
+  Datach's CHR RAM, and a header with board and mirroring both wrong.
 - `make_pal_test.py`: European timing. `pal.nes` checks the frame's and
   vblank's length and all 16 sample rates; `pal_tint.nes` the swapped
   emphasis bits; `pal_noise.nes` plays the 16 noise periods.
@@ -1262,6 +1266,7 @@ or display-only `read_joy3` tests are left out of the suite, and so is
 - [x] Mappers 16, 41, 68, 71, 79, 112, 119, 172, 228
 - [x] Mappers 144, 210, and known wrong headers corrected
 - [x] Mappers 33, 87, 113, 118, 232
+- [x] Mappers 48, 138, 139, 141, 147, 153
 - [x] European (PAL) timing
 - [x] IRQs (MMC3 scanline counter) and battery saves
 - [x] APU: sound through the speakers or a WAV file, frame and DMC IRQs

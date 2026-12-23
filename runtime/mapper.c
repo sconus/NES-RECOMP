@@ -238,6 +238,84 @@ static void tc0190_write(uint16_t addr, uint8_t val) {
     }
 }
 
+/* ---- 147: Sachen 3018 (nesdev wiki, "INES Mapper 147"; Challenge of the
+   Dragon, Sachen's). One register where addr & $4103 = $4102, PCCC CP..:
+   the 32 KB PRG bank (bit 7 high, bit 2 low) and the 8 KB CHR bank. It
+   repeats in $C102-$FFFE, there with bus conflicts. This is the 72-pin
+   cartridge's latch; the 60-pin one has a cleverer chip, but the wiki
+   says its game runs with the latch too. Mirroring is the header's. */
+
+static void sachen3018_reg(uint8_t val) {
+    set_prg_32k((val >> 6 & 2) | (val >> 2 & 1));
+    set_chr_8k(val >> 3 & 15);
+}
+static void sachen3018_write(uint16_t addr, uint8_t val) {
+    if ((addr & 0x4103) == 0x4102) sachen3018_reg(bus_conflict(addr, val));
+}
+static void sachen3018_write_low(uint16_t addr, uint8_t val) {
+    if ((addr & 0x4103) == 0x4102) sachen3018_reg(val);
+}
+
+/* ---- 138, 139, 141: Sachen 8259 B, C and A (nesdev wiki, "Sachen
+   8259"). Two addresses, by addr & $C101: $4100 picks one of eight 3-bit
+   registers, $4101 writes it:
+     0-3  the four 2 KB CHR banks' low bits; 4 the high bits of all four
+     5    the 32 KB PRG bank
+     7    .mms: s "simple" mode (register 0 for all four CHR banks,
+          mirroring vertical), mm mirroring: 0 vertical, 1 horizontal,
+          2 the first table once and the second three times, 3 one screen
+   A and C make bigger CHR banks of the same numbers: they are shifted
+   left by 1 or 2 and the PPU's own address lines fill the low bits.
+   Power-on (not given by the wiki): every register 0. A 141 with CHR RAM
+   (Q-Boy) has nothing to switch there. */
+
+static struct { uint8_t select, r[8]; } s8259;
+static int s8259_shift;
+
+static void s8259_apply(void) {
+    int simple = s8259.r[7] & 1;
+    set_prg_32k(s8259.r[5]);
+    for (int i = 0; i < 4 && !cart.chr_is_ram; i++) {
+        int bank = (s8259.r[4] << 3 | s8259.r[simple ? 0 : i]) << s8259_shift;
+        bank |= i & ((1 << s8259_shift) - 1);
+        set_chr_1k(i * 2, bank * 2);
+        set_chr_1k(i * 2 + 1, bank * 2 + 1);
+    }
+}
+static void s8259_write_low(uint16_t addr, uint8_t val) {
+    if ((addr & 0xC101) == 0x4100) s8259.select = val & 7;
+    if ((addr & 0xC101) == 0x4101) {
+        s8259.r[s8259.select] = val & 7;
+        s8259_apply();
+    }
+}
+static int s8259_table(uint16_t addr) {
+    int t = addr >> 10 & 3;
+    switch (s8259.r[7] & 1 ? 0 : s8259.r[7] >> 1) {
+    case 0: return t & 1;
+    case 1: return t >> 1;
+    case 2: return t != 0;
+    default: return 0;
+    }
+}
+static uint8_t s8259_nt_read(uint16_t addr) {
+    return ppu.nametables[s8259_table(addr) << 10 | (addr & 0x3FF)];
+}
+static void s8259_nt_write(uint16_t addr, uint8_t val) {
+    ppu.nametables[s8259_table(addr) << 10 | (addr & 0x3FF)] = val;
+}
+static int s8259_board(void) {
+    return cart.mapper == 138 || cart.mapper == 139 || cart.mapper == 141;
+}
+static void s8259_reset(int shift) {
+    memset(&s8259, 0, sizeof s8259);
+    s8259_shift = shift;
+    mapper.write_6000 = s8259_write_low;
+    mapper.nt_read = s8259_nt_read;
+    mapper.nt_write = s8259_nt_write;
+    s8259_apply();
+}
+
 /* ---- 41: Caltron 6-in-1. nesdev wiki, "INES Mapper 041". Two
    registers:
      $6000-$67FF  the address is the value: ..MC CEPP, the 32 KB PRG bank
@@ -1976,6 +2054,7 @@ static void mmc3_apply(void) {
 }
 
 char mmc3_revision = 'B';
+static int mmc3_irq_delay;      /* CPU cycles: mapper 48's IRQ comes later */
 
 static void mmc3_clock(void) {
     /* Revision A only raises the IRQ when the counter gets to 0: by
@@ -1991,7 +2070,8 @@ static void mmc3_clock(void) {
     }
     if (mmc3.counter == 0 && mmc3.irq_enabled &&
         (mmc3_revision != 'A' || reaches_zero))
-        cpu_set_irq(IRQ_MAPPER, 1);
+        cpu_set_irq_at(IRQ_MAPPER, 1, ppu.dots + cycle_dots(cycles + (uint64_t)mmc3_irq_delay)
+                                               - cycle_dots(cycles));
 }
 
 static void mmc3_a12(int level, uint64_t dot) {
@@ -2024,6 +2104,38 @@ static void mmc3_reset(void) {
     mmc3.four_screen = cart.mirroring == MIRROR_FOUR_SCREEN;
     mmc3_apply();
     mapper.a12 = mmc3_a12;
+}
+
+/* ---- 48: Taito TC0690 (nesdev wiki, "INES Mapper 048"). A TC0190
+   (mapper 33) with an MMC3-like IRQ. Registers at addr & $E003:
+     $8000-$8001, $8002-$8003, $A000-$A003  banks, as on mapper 33, but
+                  $8000 has no mirroring bit
+     $C000  the IRQ latch, inverted (the chip counts up)
+     $C001  reload the counter     $C002  enable
+     $C003  disable, and lower the IRQ
+     $E000  bit 6: mirroring, 0 vertical, 1 horizontal
+   Writing $C000 or $C001 lowers the IRQ too, from the tests of a real
+   chip and its games on the nesdev forum (viewtopic.php?t=18277). The
+   IRQ comes later than the MMC3's; see TC0690_IRQ_DELAY. */
+#define TC0690_IRQ_DELAY 4
+
+static void tc0690_write(uint16_t addr, uint8_t val) {
+    switch (addr & 0xE003) {
+    case 0x8000: case 0x8001: set_prg_8k(addr & 1, val & 0x3F); break;
+    case 0xC000: mmc3.latch = val ^ 0xFF; cpu_set_irq(IRQ_MAPPER, 0); break;
+    case 0xC001:
+        mmc3.counter = 0; mmc3.reload = 1;
+        cpu_set_irq(IRQ_MAPPER, 0);
+        break;
+    case 0xC002: mmc3.irq_enabled = 1; break;
+    case 0xC003: mmc3.irq_enabled = 0; cpu_set_irq(IRQ_MAPPER, 0); break;
+    case 0xE000:
+        cart.mirroring = (val & 0x40) ? MIRROR_HORIZONTAL : MIRROR_VERTICAL;
+        break;
+    default:
+        if (addr < 0xC000) tc0190_write(addr, val);     /* the CHR banks */
+    }
+    mapper.watch_lines = mmc3.irq_enabled;
 }
 
 /* 118: TxSROM, an MMC3 wired so that the CHR bank numbers' bit 7, not
@@ -2118,8 +2230,14 @@ static void ntdec_reset(void) {
    page; reads go on through all 256 bytes while the program
    acknowledges. The chip's write time (about 5 ms, when it answers
    nothing) isn't modelled: writes land at once. Not here: the 128-byte
-   X24C01 of submapper 1 / mapper 159, the Datach (2, mapper 157) and
-   submapper 3's 8 KB RAM (mapper 153). Power-on (not given): every
+   X24C01 of submapper 1 / mapper 159 and the Datach (2, mapper 157).
+
+   153 (Famicom Jump II; "INES Mapper 153") is the LZ93D50 with 8 KB of
+   battery RAM at $6000 in place of the EEPROM, and 8 KB of CHR RAM that
+   never switches. The CHR registers' lines pick the program instead:
+   bit 0 of $8000-$8003 is the 256 KB half all of $8000-$FFFF comes from
+   (the program writes the same to all four; here the last one counts).
+   Bit 5 of register D switches the RAM on. Power-on (not given): every
    register 0, the header's mirroring until register 9 is written. */
 
 static struct {
@@ -2127,6 +2245,12 @@ static struct {
     uint16_t counter, latch;
     uint64_t time;                  /* cycle the counter is valid at */
 } bandai;
+static struct { uint8_t outer, inner; } bandai153;
+
+static void bandai153_apply(void) {
+    set_prg_16k(0, bandai153.outer << 4 | bandai153.inner);
+    set_prg_16k(1, bandai153.outer << 4 | 15);
+}
 
 static struct eeprom {
     uint8_t *mem;                   /* 256 bytes, or NULL: no EEPROM */
@@ -2217,9 +2341,17 @@ static void bandai_irq_schedule(void) {
 
 static void bandai_reg(int lz, uint16_t addr, uint8_t val) {
     int r = addr & 0x0F;
-    if (r < 8) {
+    if (cart.mapper == 153 && (r <= 8 || r == 0x0D)) {
+        if (r < 4) bandai153.outer = val & 1;
+        else if (r == 8) bandai153.inner = val & 15;
+        else if (r == 0x0D) mapper.prg_ram_disabled = !(val & 0x20);
+        bandai153_apply();
+    } else if (r < 8) {
+        /* CHR RAM is a Datach's (mapper 157, usually marked 16): 8 KB
+           that never switches. Battle Rush writes here all the same, for
+           the clock of a second EEPROM, which isn't modelled. */
         bandai.chr[r] = val;
-        set_chr_1k(r, val);
+        if (!cart.chr_is_ram) set_chr_1k(r, val);
     } else if (r == 8) {
         set_prg_16k(0, val & 0x0F);
     } else if (r == 9) {
@@ -2260,6 +2392,14 @@ static void bandai_reset(void) {
     set_prg_16k(0, 0);
     set_prg_16k(1, -1);
     set_chr_8k(0);
+    mapper.catch_up = bandai_irq_catch_up;
+    mapper.schedule = bandai_irq_schedule;
+    if (cart.mapper == 153) {               /* the battery is RAM's here */
+        memset(&bandai153, 0, sizeof bandai153);
+        bandai153_apply();
+        mapper.prg_ram_disabled = 1;
+        return;
+    }
     int eeprom = cart.submapper == 5 ? cart.prg_nvram_size >= 256
                : cart.submapper == 0 && cart.battery && cart.prg_nvram_size >= 256;
     if (eeprom) {
@@ -2267,8 +2407,6 @@ static void bandai_reset(void) {
         /* No plain RAM: $6000-$7FFF isn't the EEPROM's memory. */
         if (!cart.prg_ram_size) mapper.ram6000_size = 0;
     }
-    mapper.catch_up = bandai_irq_catch_up;
-    mapper.schedule = bandai_irq_schedule;
     mapper.write_6000 = bandai_write_6000;
     mapper.read_6000 = bandai_read_6000;
 }
@@ -2518,6 +2656,24 @@ void mapper_init(void) {
         mapper.name = "Taito TC0190"; write_reg = tc0190_write;
         set_prg_16k(1, -1);
         break;
+    case 48:
+        mapper.name = "Taito TC0690"; write_reg = tc0690_write;
+        memset(&mmc3, 0, sizeof mmc3);
+        mmc3_irq_delay = TC0690_IRQ_DELAY;
+        mapper.a12 = mmc3_a12;
+        set_prg_16k(1, -1);
+        break;
+    case 147:
+        mapper.name = "Sachen 3018"; write_reg = sachen3018_write;
+        write_low = mapper.write_6000 = sachen3018_write_low;
+        set_prg_32k(0);
+        break;
+    case 138: case 139: case 141:
+        mapper.name = cart.mapper == 138 ? "Sachen 8259B" : cart.mapper == 139 ? "Sachen 8259C"
+                                                                               : "Sachen 8259A";
+        write_reg = nrom_write; write_low = s8259_write_low;
+        s8259_reset(cart.mapper == 138 ? 0 : cart.mapper == 139 ? 2 : 1);
+        break;
     case 87:
         mapper.name = "J87"; write_reg = nrom_write;
         mapper.write_6000 = j87_write_6000;
@@ -2530,6 +2686,10 @@ void mapper_init(void) {
         mapper.name = "Camerica Quattro"; write_reg = quattro_write;
         memset(&quattro, 0, sizeof quattro);
         quattro_apply();
+        break;
+    case 153:
+        mapper.name = "Bandai LZ93D50 (153)";
+        write_reg = bandai_write; bandai_reset();
         break;
     case 16:
         mapper.name = cart.submapper == 4 ? "Bandai FCG" : cart.submapper == 5 ?
@@ -2690,4 +2850,6 @@ void mapper_state(struct state_io *s) {
     if (tqrom) BOARD(tqrom_ram);
     if (cart.mapper == 232) BOARD(quattro);     /* (older states of other
                                                    boards don't have it) */
+    if (cart.mapper == 153) BOARD(bandai153);
+    if (s8259_board()) BOARD(s8259);
 }

@@ -108,7 +108,10 @@ static void fix_header(const char *path, const uint8_t *h, FILE *f) {
         left -= n;
     }
     const struct header_fix *fix = header_fix_find(crc, cart.mapper);
-    if (!fix || (fix->to == cart.mapper && fix->submapper == cart.submapper)) return;
+    if (!fix) return;
+    if (fix->mirroring >= 0)
+        cart.mirroring = fix->mirroring ? MIRROR_VERTICAL : MIRROR_HORIZONTAL;
+    if (fix->to == cart.mapper && fix->submapper == cart.submapper) return;
     char sub[32] = "";
     if (fix->to == cart.mapper) snprintf(sub, sizeof sub, " submapper %d", fix->submapper);
     fprintf(stderr, "%s: the header says mapper %d, but this file is known to be"
@@ -125,6 +128,10 @@ static void alloc_prg_ram(void) {
     size_t n = cart.prg_ram_size + cart.prg_nvram_size;
     cart.prg_ram_alloc = n < 0x2000 ? 0x2000 : n;
     cart.prg_ram = calloc(1, cart.prg_ram_alloc);
+    /* Famicom Jump II (mapper 153) stops at a black screen when its
+       battery RAM is all zeros (nesdev wiki, "INES Mapper 153"), which a
+       real, never used RAM hardly is. A .sav file is read over this. */
+    if (cart.mapper == 153) memset(cart.prg_ram, 0xFF, cart.prg_ram_alloc);
 }
 
 void cart_load(const char *path) {
@@ -188,6 +195,11 @@ void cart_load_save(const char *rom_path) {
     if (!f) return;                 /* first run: nothing saved yet */
     size_t n = fread(cart.prg_ram + cart.prg_ram_size, 1, cart.prg_nvram_size, f);
     fclose(f);
+    if (cart.mapper == 153) {       /* all zeros: written before it ran */
+        size_t i = 0;
+        while (i < cart.prg_ram_alloc && !cart.prg_ram[i]) i++;
+        if (i == cart.prg_ram_alloc) memset(cart.prg_ram, 0xFF, cart.prg_ram_alloc);
+    }
     fprintf(stderr, "loaded %zu bytes of saved RAM from %s\n", n, path);
 }
 

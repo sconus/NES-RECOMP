@@ -223,12 +223,65 @@ as expected, so `tests/same_c.txt` is new. Breaks: 11 of 11 caught, after
 `check_parts.py` was made to check what is interpreted against the counts
 from before this step.
 
-### 6. Famicom Jump II, and the other wrong headers
+### 6. Famicom Jump II, and the other wrong headers (done)
 Finish mapper 153, then check the roughly 9 files that seem to name the
 wrong mapper (Darkman (Europe), Micro Machines (U), Pipe Dream (U),
 Final Combat and others) one at a time before adding any to the list.
 Add mapper 48 (33 with an IRQ and its mirroring elsewhere) for the five
 files step 3 found.
+
+Done, from the nesdev wiki's page of each board:
+- **Famicom Jump II** had two causes: 153's banks, and its battery RAM.
+  With RAM of all zeros it stops at a black screen, as the wiki says (tried
+  both ways); a new cartridge's RAM isn't all zeros. It now starts as `$FF`,
+  and a `.sav` of all zeros from an earlier try counts as new.
+- **Boards added:** 48 Taito TC0690, 153, 147 Sachen 3018, and 138, 139
+  and 141 (Sachen 8259 B, C and A). No game here uses 138 or 141: only
+  the project's test ROMs have run on them.
+- **18 files on the list**, each run with both headers, broken or garbled
+  with its own and right with the other:
+
+  | Header | Really | Files |
+  |---|---|---|
+  | 33 | 48 | the five of step 3 |
+  | 16 | 153 | Famicom Jump II |
+  | 0 | 139 | Final Combat (NTSC and PAL) |
+  | 0 | 147 | Challenge of the Dragon (Asia) |
+  | 0 | 1, 3, 3, 4, 79 | Darkman (Europe), Pipe Dream (U), Gyruss (U), Gaiapolis, Galactic Crusader (Asia) |
+  | 2 | 71 | Micro Machines (U) |
+  | 4 | 118 | Alien Syndrome (U) |
+  | 7 | 11, 79 | Castle of Deceit (U), Deathbots (U) [a1] |
+
+  Castle of Deceit, Gyruss and Alien Syndrome were counted as working:
+  they broke only past the title. The list has a new column for the
+  mirroring, wrong in three of them.
+- **Datach Battle Rush was our bug,** not the file: a Datach's CHR RAM
+  never switches, and ours did. Its text is clean now. The second EEPROM
+  on its cartridge and the barcode reader aren't there.
+- **Left off the list,** same picture with either mapper as far as they
+  were run: the six Namco 210 games marked 19, Deadly Towers, Mystery
+  Quest, Classic Concentration and NES Play Action Football (U). Caesar's
+  Palace (U) got worse with the mapper another list gives it.
+- **48's IRQ** comes 4 CPU cycles after an MMC3's, as the wiki says. The
+  nesdev forum has found that The Jetsons (Japan) may want it later; that
+  game isn't here to try.
+
+Checks: eight test ROMs (`make_boards_test.py`), three more header cases
+(31 of 31). All of `make test-all`: 264 of 265 test ROMs, the one failure
+the known test28; the 426 older files recompile to the same C. Breaks: 32
+of 32 caught, after three test ROMs were strengthened. 40 random games that
+already worked: the same picture, all 40.
+Counts now: 1,661 Intro, 4 Loads, 80 Nothing.
+
+## Where it ended
+
+| | Intro | Loads | Nothing |
+|---|---|---|---|
+| The smoke test | 1,615 | 11 | 119 |
+| After step 6 | 1,661 | 4 | 80 |
+
+Most of the 80 use boards that aren't supported (64 and 243 have the most
+files, 4 each), or are bad copies.
 
 ## At every step
 

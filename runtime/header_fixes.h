@@ -1,4 +1,4 @@
-/* Files known to carry a wrong iNES header (PLAN-compat.md step 1).
+/* Files known to carry a wrong iNES header (PLAN-compat.md steps 1 and 6).
 
    A header can name the wrong cartridge board, and then nothing in the
    file says which board it really is. This list does, by the checksum of
@@ -20,21 +20,43 @@ struct header_fix {
     int from, to;       /* the header's mapper; the board's */
     int submapper;
     int nvram;          /* battery RAM in bytes, or -1: as the header says */
+    int mirroring;      /* 0 horizontal, 1 vertical, or -1: as the header says */
 };
 
 static const struct header_fix header_fixes[] = {
-    /* checksum   from   to  sub  nvram */
-    { 0x5CAA3E61,   11, 144,   0,    -1 },   /* AGCI 50282 board */
-    { 0xC247CC80,   19, 210,   1,  2048 },   /* Namco 175 */
-    { 0x62EF6C79,  232, 232,   1,    -1 },   /* Quattro on an Aladdin: an */
-    { 0x6C040686,    2, 232,   1,    -1 },   /* old header can't say so */
-    { 0xDA430FB3,  113,  79,   0,    -1 },   /* NINA-03/06: its bit 7 */
-    { 0x8EAB381C,  113,  79,   0,    -1 },   /* isn't mirroring */
+    /* checksum   from   to  sub  nvram  mirroring */
+    { 0x5CAA3E61,   11, 144,   0,    -1,   -1 },   /* AGCI 50282 board */
+    { 0xC247CC80,   19, 210,   1,  2048,   -1 },   /* Namco 175 */
+    { 0x62EF6C79,  232, 232,   1,    -1,   -1 },   /* Quattro on an Aladdin: an */
+    { 0x6C040686,    2, 232,   1,    -1,   -1 },   /* old header can't say so */
+    { 0xDA430FB3,  113,  79,   0,    -1,   -1 },   /* NINA-03/06: its bit 7 */
+    { 0x8EAB381C,  113,  79,   0,    -1,   -1 },   /* isn't mirroring */
+    /* Step 6: each run with both headers, broken as the file says and
+       right as below. */
+    { 0xCFE02ADA,    0,   1,   0,    -1,   -1 },   /* MMC1 (header: none) */
+    { 0xBC065FC3,    0,   3,   0,    -1,   -1 },   /* CNROM */
+    { 0x1D41CC8C,    0,   3,   0,    -1,    1 },   /* CNROM */
+    { 0xA7EF8F80,    0,   4,   0,    -1,   -1 },   /* MMC3 */
+    { 0x3F2450EA,    0,  79,   0,    -1,   -1 },   /* Sachen's NINA-03/06 */
+    { 0x3E170708,    0, 139,   0,    -1,   -1 },   /* Sachen 8259C, NTSC */
+    { 0x58D1F46A,    0, 139,   0,    -1,   -1 },   /* and PAL */
+    { 0x7DD0AFC8,    0, 147,   0,    -1,   -1 },   /* Sachen 3018 */
+    { 0x6B523BD7,    2,  71,   0,    -1,   -1 },   /* Camerica/Codemasters */
+    { 0xCBF4366F,    4, 118,   0,    -1,   -1 },   /* TxSROM */
+    { 0x345D3A1A,    7,  11,   0,    -1,    1 },   /* Color Dreams */
+    { 0xBEE54426,    7,  79,   0,    -1,    1 },   /* NINA-03/06 */
+    { 0x3F15D20D,   16, 153,   0,    -1,   -1 },   /* Bandai LZ93D50, 512 KB */
+    { 0xAEBD6549,   33,  48,   0,    -1,   -1 },   /* Taito TC0690, five games */
+    { 0x6CDC0CD9,   33,  48,   0,    -1,   -1 },
+    { 0x99C395F9,   33,  48,   0,    -1,   -1 },
+    { 0xA7B0536C,   33,  48,   0,    -1,   -1 },
+    { 0x40C0AD47,   33,  48,   0,    -1,   -1 },
     /* The project's own, for the test suite (tests/make_agci_test.py,
-       make_n175_test.py, make_compat_test.py). */
-    { 0x9610413B,   11, 144,   0,    -1 },   /* wrong_header_144.nes */
-    { 0x3ABC2951,   19, 210,   1,  2048 },   /* wrong_header_210.nes */
-    { 0x2E3C7FFC,  232, 232,   1,    -1 },   /* wrong_header_232.nes */
+       make_n175_test.py, make_compat_test.py, make_boards_test.py). */
+    { 0x9610413B,   11, 144,   0,    -1,   -1 },   /* wrong_header_144.nes */
+    { 0x3ABC2951,   19, 210,   1,  2048,   -1 },   /* wrong_header_210.nes */
+    { 0x2E3C7FFC,  232, 232,   1,    -1,   -1 },   /* wrong_header_232.nes */
+    { 0xE28407C4,    7,  11,   0,    -1,    1 },   /* wrong_header_7.nes */
 };
 
 /* zlib's CRC-32, going on from crc (0 to start). Here because the
